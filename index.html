@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BookMyRide — Ride, Rent &amp; Tiffin Delivery</title>
+  <meta name="theme-color" content="#FFFFFF" />
+
+  <!-- Google Fonts: Plus Jakarta Sans, Noto Sans Devanagari, Noto Nastaliq Urdu -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@500;700&family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Official Pitch-Black Minimalist BookMyRide Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%23000000'/%3E%3Ctext x='60' y='65' fill='%23FFFFFF' font-family='sans-serif' font-weight='800' font-size='18' letter-spacing='-0.5' text-anchor='middle'%3EBookMyRide%3C/text%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS (Zero API Key Street Map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+
+  <!-- Dynamic QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+
+  <!-- Firebase App & Auth v10 Compat SDKs (Ready for GoogleAuthProvider signInWithPopup) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F8FAFC;
+      color: #000000;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+      letter-spacing: -0.015em;
+      overflow-x: hidden;
+    }
+    html[dir="rtl"] body {
+      font-family: 'Noto Nastaliq Urdu', 'Plus Jakarta Sans', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    #map {
+      height: 330px;
+      width: 100%;
+      z-index: 1;
+      position: relative;
+      background: #E5E7EB;
+    }
+    .leaflet-control-attribution {
+      display: none !important;
+    }
+    @keyframes pulseBeacon {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(39, 110, 241, 0.7); }
+      70% { transform: scale(1.08); box-shadow: 0 0 0 14px rgba(39, 110, 241, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(39, 110, 241, 0); }
+    }
+    .gps-pulse {
+      animation: pulseBeacon 2s infinite;
+    }
+    @keyframes scanLaser {
+      0%, 100% { top: 10%; }
+      50% { top: 85%; }
+    }
+    .laser-line {
+      animation: scanLaser 1.6s ease-in-out infinite;
+    }
+    @media (max-width: 768px) {
+      .lite-glass {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background-color: #FFFFFF !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center items-start bg-[#F8FAFC] text-[#000000]">
+
+  <!-- MAIN APP SHELL (100% VISIBLE IMMEDIATELY ON LOAD) -->
+  <div id="app" class="w-full max-w-md min-h-screen bg-[#FFFFFF] text-[#000000] shadow-xl border-x border-[#E5E7EB] flex flex-col relative overflow-x-hidden">
+
+    <!-- STICKY TOP NAVIGATION BAR -->
+    <header class="sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#E5E7EB] px-3.5 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Official Pitch-Black Minimalist BookMyRide App Logo (5-Tap Stealth Owner Admin Trigger) -->
+        <button type="button" id="brandLogoTrigger" onclick="handleLogoTap()" class="flex items-center gap-1.5 text-left select-none active:scale-95 transition shrink-0" title="BookMyRide">
+          <div class="h-8 px-3 rounded-xl bg-[#000000] flex items-center justify-center shadow-xs border border-[#000000]">
+            <svg viewBox="0 0 132 28" class="h-4 w-auto" role="img" aria-label="BookMyRide Logo">
+              <text x="66" y="20" fill="#FFFFFF" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="19.5" letter-spacing="-0.6" text-anchor="middle">BookMyRide</text>
+            </svg>
+          </div>
+          <span id="adminUnlockedBadge" class="hidden px-1.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[9px] font-extrabold text-[#B45309] uppercase">Admin</span>
+        </button>
+
+        <!-- Right Controls: Profile + 9-Language Selector + Settings Gear -->
+        <div class="flex items-center gap-1.5">
+          <!-- Profile / Gmail Pill -->
+          <button type="button" onclick="openProfileModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] font-extrabold text-[#000000] transition">
+            <span id="headerUserAvatar" class="w-4 h-4 rounded-full bg-[#000000] text-[#FFFFFF] text-[9px] flex items-center justify-center font-extrabold">G</span>
+            <span id="headerUserName" class="max-w-[58px] truncate">Guest</span>
+          </button>
+
+          <!-- 9-Language Switcher -->
+          <select id="languageSelector" onchange="changeLanguage(this.value)" aria-label="Select Language" class="px-2 py-1.5 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-extrabold text-[#000000] outline-none cursor-pointer">
+            <option value="en">EN</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+            <option value="ur">اردو</option>
+            <option value="bn">বাংলা</option>
+            <option value="ta">தமிழ்</option>
+            <option value="te">తెలుగు</option>
+            <option value="gu">ગુજરાતી</option>
+            <option value="pa">ਪੰਜਾਬੀ</option>
+          </select>
+
+          <!-- Settings (Gear) Button -->
+          <button type="button" onclick="openSettingsModal()" aria-label="Settings" class="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#E5E7EB] flex items-center justify-center text-[#000000] transition active:scale-95">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Pills: Customer Mode | Partner Mode | My Trips | Admin (Hidden until 5-tap unlocked) -->
+      <div class="mt-2.5 flex items-center gap-1.5 bg-[#F3F4F6] p-1 rounded-full border border-[#E5E7EB]">
+        <button type="button" id="tabCustomer" onclick="switchRole('customer')" data-i18n="navCustomer" class="flex-1 py-1.5 px-2.5 rounded-full bg-[#000000] text-[#FFFFFF] text-xs font-extrabold transition text-center">
+          Customer
+        </button>
+        <button type="button" id="tabPartner" onclick="switchRole('partner')" data-i18n="navPartner" class="flex-1 py-1.5 px-2.5 rounded-full text-[#000000] text-xs font-extrabold transition text-center">
+          Partner / Driver
+        </button>
+        <button type="button" id="tabTrips" onclick="switchRole('trips')" class="flex-1 py-1.5 px-2.5 rounded-full text-[#000000] text-xs font-extrabold transition text-center flex items-center justify-center gap-1">
+          <span data-i18n="navTrips">My Trips</span>
+          <span id="tripsCountBadge" class="px-1.5 py-0.2 rounded-full bg-[#E5E7EB] text-[#000000] text-[10px]">2</span>
+        </button>
+        <button type="button" id="tabAdmin" onclick="switchRole('admin')" class="hidden flex-1 py-1.5 px-2.5 rounded-full text-[#000000] text-xs font-extrabold transition text-center">
+          Admin
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm px-4 py-3 rounded-2xl bg-[#000000] text-[#FFFFFF] text-xs font-bold shadow-2xl flex items-center justify-between gap-2 border border-[#374151]">
+      <span id="toastText">Notification</span>
+      <button type="button" onclick="hideToast()" class="text-[#9CA3AF] hover:text-[#FFFFFF] font-extrabold text-xs">✕</button>
+    </div>
+
+    <!-- =========================================================
+         VIEW 1: CUSTOMER MODE (MAP + BOOKING + OUTSTATION + SUPPORT)
+         ========================================================= -->
+    <main id="viewCustomer" class="flex-1 flex flex-col bg-[#FFFFFF]">
+
+      <!-- LIVE INTERACTIVE LEAFLET OPENSTREETMAP CONTAINER -->
+      <div class="relative w-full h-[330px] bg-[#E5E7EB] border-b border-[#E5E7EB] overflow-hidden">
+        <div id="map"></div>
+
+        <!-- Sandbox OpenStreetMap Iframe Fallback (Auto-shown only if Leaflet tiles fail in strict iframe) -->
+        <div id="osmFallbackFrame" class="hidden absolute inset-0 z-10 bg-[#F3F4F6]">
+          <iframe title="OpenStreetMap Fallback" class="w-full h-full border-0" src="https://www.openstreetmap.org/export/embed.html?bbox=77.15%2C28.55%2C77.30%2C28.68&layer=mapnik"></iframe>
+          <svg viewBox="0 0 360 330" class="absolute inset-0 w-full h-full pointer-events-none">
+            <path d="M 85 235 Q 175 180 275 95" stroke="#276EF1" stroke-width="5" fill="none" stroke-linecap="round" />
+            <circle cx="85" cy="235" r="9" fill="#276EF1" stroke="#FFFFFF" stroke-width="3" />
+            <circle cx="275" cy="95" r="9" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+          </svg>
+        </div>
+
+        <!-- Top Map Overlay: Live GPS Coordinates & Road ETA -->
+        <div class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+          <div class="px-3 py-1.5 rounded-full bg-[#FFFFFF] border border-[#E5E7EB] shadow-md flex items-center gap-2 pointer-events-auto">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#276EF1] gps-pulse"></span>
+            <span id="liveCoordsLabel" class="text-[11px] font-extrabold text-[#000000]">GPS Active • India</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-full bg-[#000000] text-[#FFFFFF] shadow-md text-[11px] font-extrabold pointer-events-auto">
+            <span id="mapEtaBadge">8.4 km • 18 mins</span>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Floating Locate Me Button -->
+        <button type="button" onclick="locateUserGps(true)" title="Center on My GPS" class="absolute bottom-4 right-3 z-20 w-10 h-10 rounded-full bg-[#FFFFFF] border border-[#E5E7EB] shadow-lg flex items-center justify-center text-[#000000] active:scale-95 transition">
+          <i data-lucide="crosshair" class="w-4 h-4 text-[#276EF1]"></i>
+        </button>
+
+        <!-- Saved Home / Work Quick Chips -->
+        <div class="absolute bottom-4 left-3 z-20 flex items-center gap-1.5">
+          <button type="button" onclick="applySavedPlace('home')" class="px-2.5 py-1.5 rounded-full bg-[#FFFFFF] border border-[#E5E7EB] shadow-md text-[11px] font-extrabold text-[#000000] flex items-center gap-1 active:scale-95">
+            <span>🏠</span> <span id="quickHomeLabel">Home</span>
+          </button>
+          <button type="button" onclick="applySavedPlace('work')" class="px-2.5 py-1.5 rounded-full bg-[#FFFFFF] border border-[#E5E7EB] shadow-md text-[11px] font-extrabold text-[#000000] flex items-center gap-1 active:scale-95">
+            <span>💼</span> <span id="quickWorkLabel">Work</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- FROSTED WHITE BOTTOM SHEET -->
+      <div class="-mt-4 relative z-20 bg-[#FFFFFF] rounded-t-[28px] border-t border-[#E5E7EB] px-4 pt-3 pb-24 flex-1">
+        <!-- Drag Handle -->
+        <div class="w-10 h-1 rounded-full bg-[#D1D5DB] mx-auto mb-3"></div>
+
+        <!-- ACTIVE RIDE / DELIVERY TRACKING CARD (Hidden until booked) -->
+        <div id="activeTripBanner" class="hidden mb-4 p-4 rounded-2xl bg-[#F3F4F6] border-2 border-[#000000] shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <span id="activeTripStatusBadge" class="inline-block px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B] text-[10px] font-extrabold uppercase">
+                Awaiting 4-Digit Start PIN
+              </span>
+              <h3 id="activeTripTitle" class="text-sm font-extrabold text-[#000000] mt-1">Bike Ride • UP16 DB 4821</h3>
+              <p id="activeTripDriverMeta" class="text-xs font-semibold text-[#374151]">Captain Aarav Sharma • ★ 4.9</p>
+            </div>
+            <!-- 4-Digit Start PIN Box -->
+            <div class="px-3 py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-center shrink-0">
+              <p class="text-[9px] font-bold uppercase tracking-wider text-[#D1D5DB]">Start PIN</p>
+              <p id="activeStartPinDisplay" class="text-lg font-extrabold tracking-widest">4829</p>
+            </div>
+          </div>
+
+          <!-- Route Summary -->
+          <div class="text-[11px] font-semibold text-[#111827] bg-[#FFFFFF] p-2.5 rounded-xl border border-[#E5E7EB] mb-3 space-y-1">
+            <p class="truncate"><span class="text-[#276EF1] font-extrabold">● Pickup:</span> <span id="activePickupText">-</span></p>
+            <p class="truncate"><span class="text-[#000000] font-extrabold">■ Drop:</span> <span id="activeDropText">-</span></p>
+            <p class="font-extrabold text-[#000000] pt-1 border-t border-[#E5E7EB] flex justify-between">
+              <span id="activeDistanceFareText">8.4 km • Paid ₹50</span>
+              <span id="activePayModeText" class="text-[#276EF1]">UPI (subhan01@fam)</span>
+            </p>
+          </div>
+
+          <!-- Quick Partner Simulation Bar (So single-screen testers can verify PIN & finish ride immediately) -->
+          <div id="quickPinVerifyBar" class="mb-3 p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] flex items-center gap-2">
+            <input type="text" id="quickInlinePinInput" maxlength="4" placeholder="Enter 4-digit PIN" class="w-32 px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] tracking-widest outline-none" />
+            <button type="button" onclick="verifyStartPinFromInput('quickInlinePinInput')" class="flex-1 py-1.5 px-3 rounded-lg bg-[#276EF1] text-[#FFFFFF] text-xs font-extrabold">
+              Verify PIN &amp; Start
+            </button>
+          </div>
+
+          <!-- In-App Driver Contact Bar + SOS Safety Shield -->
+          <div class="grid grid-cols-3 gap-2 mb-2.5">
+            <a href="tel:+919876543210" class="py-2 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-extrabold text-[#000000] flex items-center justify-center gap-1.5">
+              <i data-lucide="phone" class="w-3.5 h-3.5"></i> Call
+            </a>
+            <button type="button" onclick="openChatDrawer()" class="py-2 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-extrabold text-[#000000] flex items-center justify-center gap-1.5 relative">
+              <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Chat
+              <span id="chatUnreadDot" class="w-2 h-2 rounded-full bg-[#276EF1]"></span>
+            </button>
+            <button type="button" onclick="openSosModal()" class="py-2 px-2 rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-xs font-extrabold text-[#B91C1C] flex items-center justify-center gap-1.5">
+              <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> SOS
+            </button>
+          </div>
+
+          <!-- Complete Trip & Rate Button -->
+          <button type="button" onclick="completeActiveTrip()" class="w-full py-2.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+            Complete Ride &amp; Rate Partner ★
+          </button>
+        </div>
+
+        <!-- 4 CORE SERVICES SELECTOR -->
+        <div class="mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 data-i18n="chooseService" class="text-sm font-extrabold text-[#000000]">Choose Your Service</h2>
+            <span class="text-[11px] font-bold text-[#276EF1]" id="activeRateHint">Bike ₹6/km • Car ₹15/km</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" id="srv-bike" onclick="selectService('bike')" class="service-card p-2.5 rounded-2xl bg-[#000000] text-[#FFFFFF] border border-[#000000] flex flex-col items-center text-center gap-1 transition">
+              <span class="text-lg">🏍️</span>
+              <span data-i18n="srvBike" class="text-[11px] font-extrabold leading-tight">Bike Ride</span>
+            </button>
+            <button type="button" id="srv-car" onclick="selectService('car')" class="service-card p-2.5 rounded-2xl bg-[#F3F4F6] text-[#000000] border border-[#E5E7EB] flex flex-col items-center text-center gap-1 transition">
+              <span class="text-lg">🚖</span>
+              <span data-i18n="srvCar" class="text-[11px] font-extrabold leading-tight">Car / Taxi</span>
+            </button>
+            <button type="button" id="srv-rent" onclick="selectService('rent')" class="service-card p-2.5 rounded-2xl bg-[#F3F4F6] text-[#000000] border border-[#E5E7EB] flex flex-col items-center text-center gap-1 transition">
+              <span class="text-lg">🔑</span>
+              <span data-i18n="srvRent" class="text-[11px] font-extrabold leading-tight">Rent Vehicle</span>
+            </button>
+            <button type="button" id="srv-tiffin" onclick="selectService('tiffin')" class="service-card p-2.5 rounded-2xl bg-[#F3F4F6] text-[#000000] border border-[#E5E7EB] flex flex-col items-center text-center gap-1 transition">
+              <span class="text-lg">🍱</span>
+              <span data-i18n="srvTiffin" class="text-[11px] font-extrabold leading-tight">Tiffin / Parcel</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PICKUP & DROP LOCATION INPUTS WITH REAL-TIME NOMINATIM AUTOCOMPLETE -->
+        <div class="space-y-2.5 mb-3 relative">
+          <!-- Pickup Input -->
+          <div class="relative">
+            <div class="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] focus-within:border-[#000000] focus-within:bg-[#FFFFFF]">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#276EF1] shrink-0"></span>
+              <input type="text" id="pickupInput" oninput="handleLocationSearch('pickup', this.value)" onfocus="handleLocationSearch('pickup', this.value)" placeholder="Pickup village, town, or street..." value="Rabupura, Gautam Buddha Nagar, Uttar Pradesh, 203209, India" class="w-full bg-transparent text-xs font-bold text-[#000000] placeholder-[#6B7280] outline-none" />
+              <button type="button" onclick="clearLocationField('pickup')" class="text-[11px] font-extrabold text-[#6B7280] px-1">✕</button>
+            </div>
+            <!-- Nominatim Dropdown for Pickup -->
+            <div id="pickupSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-40 bg-[#FFFFFF] border border-[#D1D5DB] rounded-2xl shadow-xl max-h-52 overflow-y-auto divide-y divide-[#F3F4F6]"></div>
+          </div>
+
+          <!-- Drop Input -->
+          <div class="relative">
+            <div class="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] focus-within:border-[#000000] focus-within:bg-[#FFFFFF]">
+              <span class="w-2.5 h-2.5 rounded-xs bg-[#000000] shrink-0"></span>
+              <input type="text" id="dropInput" oninput="handleLocationSearch('drop', this.value)" onfocus="handleLocationSearch('drop', this.value)" placeholder="Where to? (e.g. Jewar, Dankaur, Noida, Delhi)..." value="Jewar, Gautam Buddha Nagar, Uttar Pradesh, 203135, India" class="w-full bg-transparent text-xs font-bold text-[#000000] placeholder-[#6B7280] outline-none" />
+              <button type="button" onclick="clearLocationField('drop')" class="text-[11px] font-extrabold text-[#6B7280] px-1">✕</button>
+            </div>
+            <!-- Nominatim Dropdown for Drop -->
+            <div id="dropSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-40 bg-[#FFFFFF] border border-[#D1D5DB] rounded-2xl shadow-xl max-h-52 overflow-y-auto divide-y divide-[#F3F4F6]"></div>
+          </div>
+        </div>
+
+        <!-- CONDITIONAL RENTAL PACKAGE SELECTOR (Shown when Rent Vehicle is active) -->
+        <div id="rentalPackageBox" class="hidden mb-3 p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <p class="text-[11px] font-extrabold text-[#000000] mb-2">Select Rental Duration Package (or Distance Based)</p>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" onclick="selectRentalPkg(0, 'Per-KM')" id="rpkg-0" class="rpkg-btn py-1.5 px-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-[11px] font-extrabold">Per-KM</button>
+            <button type="button" onclick="selectRentalPkg(2, '2 Hrs')" id="rpkg-2" class="rpkg-btn py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-[#000000] text-[11px] font-extrabold">2 Hrs</button>
+            <button type="button" onclick="selectRentalPkg(4, '4 Hrs')" id="rpkg-4" class="rpkg-btn py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-[#000000] text-[11px] font-extrabold">4 Hrs</button>
+            <button type="button" onclick="selectRentalPkg(8, 'Full Day')" id="rpkg-8" class="rpkg-btn py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-[#000000] text-[11px] font-extrabold">Full Day</button>
+          </div>
+        </div>
+
+        <!-- CONDITIONAL TIFFIN / PARCEL DELIVERY DETAILS (Shown when Tiffin / Parcel is active) -->
+        <div id="tiffinDetailsBox" class="hidden mb-3 p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-extrabold text-[#000000]">🍱 Home Tiffin &amp; Parcel Details</p>
+            <span class="text-[10px] font-bold text-[#276EF1]">Spill-Safe Express</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="selectPackageType('Tiffin Box')" id="pkg-tiffin" class="pkg-type-btn py-1.5 px-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-[11px] font-extrabold">Tiffin Box</button>
+            <button type="button" onclick="selectPackageType('Documents')" id="pkg-docs" class="pkg-type-btn py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-[#000000] text-[11px] font-extrabold">Documents</button>
+            <button type="button" onclick="selectPackageType('Parcel')" id="pkg-parcel" class="pkg-type-btn py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-[#000000] text-[11px] font-extrabold">Parcel</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="tiffinSenderInput" placeholder="Sender Name" value="Home Kitchen" class="px-2.5 py-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-bold text-[#000000] outline-none" />
+            <input type="text" id="tiffinReceiverInput" placeholder="Receiver Name & Phone" value="Office Desk • 9876543210" class="px-2.5 py-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-bold text-[#000000] outline-none" />
+          </div>
+        </div>
+
+        <!-- LIVE FARE SUMMARY + PROMO COUPON ENGINE -->
+        <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] mb-3">
+          <div class="flex items-center justify-between text-xs font-bold text-[#374151] mb-1">
+            <span id="fareFormulaLabel">8.4 km × ₹6/km (Bike Rate)</span>
+            <span id="baseFareValue" class="font-extrabold text-[#000000]">₹50</span>
+          </div>
+
+          <!-- Promo Code Input + Quick Chips -->
+          <div class="mt-2 pt-2 border-t border-[#E5E7EB]">
+            <div class="flex items-center gap-1.5">
+              <input type="text" id="promoCodeInput" placeholder="Promo Code (FIRST50 or BOOK20)" class="flex-1 px-2.5 py-1.5 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] uppercase outline-none" />
+              <button type="button" onclick="applyPromoCode()" class="px-3 py-1.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Apply</button>
+            </div>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <button type="button" onclick="quickApplyPromo('FIRST50')" class="px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#D1D5DB] text-[10px] font-extrabold text-[#000000]">FIRST50 (50% off up to ₹30)</button>
+              <button type="button" onclick="quickApplyPromo('BOOK20')" class="px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#D1D5DB] text-[10px] font-extrabold text-[#000000]">BOOK20 (₹20 off)</button>
+            </div>
+            <div id="promoDiscountRow" class="hidden flex items-center justify-between text-xs font-extrabold text-[#059669] mt-2">
+              <span id="promoAppliedLabel">Coupon FIRST50 Applied</span>
+              <div class="flex items-center gap-2">
+                <span id="promoDiscountAmount">-₹25</span>
+                <button type="button" onclick="removePromoCode()" class="text-[10px] underline text-[#B91C1C]">Remove</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Final Payable Row -->
+          <div class="mt-2.5 pt-2.5 border-t border-[#D1D5DB] flex items-center justify-between">
+            <div>
+              <p class="text-[10px] font-bold uppercase text-[#6B7280]">Total Payable</p>
+              <p id="finalFareDisplay" class="text-xl font-extrabold text-[#000000]">₹50</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[10px] font-bold text-[#6B7280]">Est. Road Time</p>
+              <p id="fareEtaDisplay" class="text-xs font-extrabold text-[#276EF1]">18 mins • 8.4 km</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- PRIMARY BOOKING & PAYMENT ACTION BUTTONS -->
+        <div class="grid grid-cols-2 gap-2 mb-5">
+          <button type="button" onclick="initiateBooking('upi')" id="confirmPayUpiBtn" class="py-3.5 px-3 rounded-2xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold shadow-md active:scale-98 transition flex items-center justify-center gap-1.5">
+            <span>Confirm &amp; Pay ₹50</span>
+          </button>
+          <button type="button" onclick="initiateBooking('cash')" id="bookCashBtn" class="py-3.5 px-3 rounded-2xl bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#000000] text-[#000000] text-xs font-extrabold active:scale-98 transition flex items-center justify-center gap-1.5">
+            <span>Book Ride (Cash)</span>
+          </button>
+        </div>
+
+        <!-- OUTSTATION & INTERCITY QUICK-BOOK SLIDER -->
+        <div class="mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 data-i18n="outstationTitle" class="text-sm font-extrabold text-[#000000]">Plan Your Outstation Trip</h3>
+            <span class="text-[10px] font-bold text-[#6B7280]">One-Way &amp; Round Trip</span>
+          </div>
+          <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            <button type="button" onclick="openOutstationModal('Kashmir', 820)" class="min-w-[126px] p-3 rounded-2xl bg-[#000000] text-[#FFFFFF] text-left shrink-0 active:scale-95 transition">
+              <span class="text-lg">🏔️</span>
+              <p class="text-xs font-extrabold mt-1">Kashmir</p>
+              <p class="text-[10px] text-[#D1D5DB]">~820 km • Intercity</p>
+            </button>
+            <button type="button" onclick="openOutstationModal('Delhi', 65)" class="min-w-[126px] p-3 rounded-2xl bg-[#111827] text-[#FFFFFF] text-left shrink-0 active:scale-95 transition">
+              <span class="text-lg">🏛️</span>
+              <p class="text-xs font-extrabold mt-1">Delhi NCR</p>
+              <p class="text-[10px] text-[#D1D5DB]">~65 km • Express</p>
+            </button>
+            <button type="button" onclick="openOutstationModal('Lucknow', 490)" class="min-w-[126px] p-3 rounded-2xl bg-[#1F2937] text-[#FFFFFF] text-left shrink-0 active:scale-95 transition">
+              <span class="text-lg">🕌</span>
+              <p class="text-xs font-extrabold mt-1">Lucknow</p>
+              <p class="text-[10px] text-[#D1D5DB]">~490 km • Yamuna Exp</p>
+            </button>
+            <button type="button" onclick="openOutstationModal('Meerut', 95)" class="min-w-[126px] p-3 rounded-2xl bg-[#111827] text-[#FFFFFF] text-left shrink-0 active:scale-95 transition">
+              <span class="text-lg">🛣️</span>
+              <p class="text-xs font-extrabold mt-1">Meerut</p>
+              <p class="text-[10px] text-[#D1D5DB]">~95 km • Direct Cab</p>
+            </button>
+            <button type="button" onclick="openOutstationModal('Mumbai', 1410)" class="min-w-[126px] p-3 rounded-2xl bg-[#000000] text-[#FFFFFF] text-left shrink-0 active:scale-95 transition">
+              <span class="text-lg">🌊</span>
+              <p class="text-xs font-extrabold mt-1">Mumbai</p>
+              <p class="text-[10px] text-[#D1D5DB]">~1,410 km • Outstation</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- DIRECT HELP & SUPPORT SECTION -->
+        <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <h3 data-i18n="supportTitle" class="text-xs font-extrabold text-[#000000] mb-2">Direct Help &amp; Customer Support</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <a href="https://wa.me/917055408824" target="_blank" rel="noopener" class="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] flex items-center gap-2 text-left">
+              <span class="text-base">💬</span>
+              <div>
+                <p class="text-[11px] font-extrabold text-[#000000]">WhatsApp Chat Only</p>
+                <p class="text-[10px] font-bold text-[#059669]">+91 7055408824</p>
+              </div>
+            </a>
+            <a href="mailto:mrfreehot84@gmail.com" class="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] flex items-center gap-2 text-left">
+              <span class="text-base">✉️</span>
+              <div class="min-w-0">
+                <p class="text-[11px] font-extrabold text-[#000000]">Official Email</p>
+                <p class="text-[10px] font-bold text-[#276EF1] truncate">mrfreehot84@gmail.com</p>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- =========================================================
+         VIEW 2: PARTNER / DRIVER MODE (WALLETS + PRO PASS + RATE + OTP)
+         ========================================================= -->
+    <section id="viewPartner" class="hidden flex-1 bg-[#FFFFFF] px-4 pt-3 pb-24 space-y-4">
+      <!-- Partner Status & Online/Offline Toggle -->
+      <div class="p-4 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span id="partnerDutyDot" class="w-2.5 h-2.5 rounded-full bg-[#6B7280]"></span>
+            <span id="partnerDutyStatus" class="text-xs font-extrabold uppercase text-[#000000]">OFFLINE</span>
+            <span id="proPassActiveBadge" class="hidden px-2 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[9px] font-extrabold text-[#B45309]">PRO PASS • 0% COMM</span>
+          </div>
+          <p class="text-[11px] font-semibold text-[#374151] mt-0.5">Min ₹50 Commission Wallet or Active Pro Pass required</p>
+        </div>
+        <button type="button" id="togglePartnerOnlineBtn" onclick="togglePartnerOnline()" class="px-4 py-2 rounded-full bg-[#000000] text-[#FFFFFF] text-xs font-extrabold active:scale-95 transition">
+          Go Online
+        </button>
+      </div>
+
+      <!-- Dual Wallets: Commission Recharge Wallet & Withdrawable Earnings -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <p class="text-[10px] font-extrabold uppercase text-[#6B7280]">Commission Wallet</p>
+          <p id="partnerCommBalance" class="text-xl font-extrabold text-[#000000] mt-0.5">₹120</p>
+          <p class="text-[10px] font-semibold text-[#374151] mb-2">10% deducted on cash rides</p>
+          <button type="button" onclick="openOwnerUpiModal(200, 'Partner Commission Wallet Recharge')" class="w-full py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-[11px] font-extrabold">
+            + Recharge via UPI
+          </button>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <p class="text-[10px] font-extrabold uppercase text-[#6B7280]">Withdrawable Earnings</p>
+          <p id="partnerEarningsBalance" class="text-xl font-extrabold text-[#000000] mt-0.5">₹850</p>
+          <p class="text-[10px] font-semibold text-[#374151] mb-2">Limit: ₹100 – ₹10,000</p>
+          <button type="button" onclick="openWithdrawModal()" class="w-full py-2 rounded-xl bg-[#FFFFFF] border border-[#000000] text-[#000000] text-[11px] font-extrabold">
+            Withdraw Money
+          </button>
+        </div>
+      </div>
+
+      <!-- Partner Active Trip 4-Digit PIN Verification Card -->
+      <div id="partnerActiveDispatchCard" class="p-4 rounded-2xl bg-[#FFFFFF] border-2 border-[#000000]">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold text-[#000000]">🚦 Active Ride / Parcel Dispatch</span>
+          <span id="partnerDispatchState" class="px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[10px] font-extrabold text-[#000000]">No Active Ride</span>
+        </div>
+        <p id="partnerDispatchRoute" class="text-xs font-semibold text-[#374151] mb-2.5">Book a ride in Customer Mode or accept incoming dispatch to verify 4-digit customer Start PIN.</p>
+        <div class="flex items-center gap-2">
+          <input type="text" id="partnerPinInput" maxlength="4" placeholder="Customer 4-Digit PIN" class="flex-1 px-3 py-2 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] tracking-widest outline-none" />
+          <button type="button" onclick="verifyStartPinFromInput('partnerPinInput')" class="px-4 py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+            Start Trip
+          </button>
+        </div>
+      </div>
+
+      <!-- Partner Custom Per-KM Rate Setter & Live Auto Calculator -->
+      <div class="p-4 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+        <h3 class="text-xs font-extrabold text-[#000000] mb-2.5">Set Your Per-KM Rate (₹/km) &amp; Live Calculator</h3>
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <div>
+            <label class="block text-[10px] font-extrabold text-[#374151] mb-1">Bike Rate (₹/km)</label>
+            <input type="number" id="partnerBikeRateInput" min="2" max="100" value="6" oninput="updatePartnerRates()" class="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold text-[#374151] mb-1">Car / Rent Rate (₹/km)</label>
+            <input type="number" id="partnerCarRateInput" min="5" max="250" value="15" oninput="updatePartnerRates()" class="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] outline-none" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-[#374151]">Test Distance (km):</span>
+            <input type="number" id="calcTestKmInput" value="12" min="1" max="1000" oninput="updatePartnerRates()" class="w-20 px-2 py-1 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-right font-extrabold text-[#000000]" />
+          </div>
+          <p id="partnerLiveCalcOutput" class="font-extrabold text-[#000000] mt-1">
+            Bike: 12 km × ₹6/km = ₹72 (10% Comm: ₹7) • Car: ₹180
+          </p>
+        </div>
+      </div>
+
+      <!-- 0% Commission Subscription Plans ("BookMyRide Pro Pass") -->
+      <div class="p-4 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-extrabold text-[#000000]">BookMyRide Pro Pass (0% Commission)</h3>
+          <span class="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] text-[10px] font-extrabold">Save 10%</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="openOwnerUpiModal(25, 'Daily Pro Pass (24 Hrs) — 0% Commission', 'daily')" class="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-center hover:border-[#000000]">
+            <p class="text-[10px] font-bold text-[#6B7280]">Daily (24h)</p>
+            <p class="text-sm font-extrabold text-[#000000] my-0.5">₹25</p>
+            <p class="text-[9px] font-extrabold text-[#B45309]">0% Comm</p>
+          </button>
+          <button type="button" onclick="openOwnerUpiModal(149, 'Weekly Pro Pass (7 Days) — 0% Commission', 'weekly')" class="p-2.5 rounded-xl bg-[#FFFFFF] border-2 border-[#F59E0B] text-center">
+            <p class="text-[10px] font-bold text-[#6B7280]">Weekly (7d)</p>
+            <p class="text-sm font-extrabold text-[#000000] my-0.5">₹149</p>
+            <p class="text-[9px] font-extrabold text-[#B45309]">Priority</p>
+          </button>
+          <button type="button" onclick="openOwnerUpiModal(499, 'Monthly Pro Pass (30 Days) — 0% Commission', 'monthly')" class="p-2.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-center">
+            <p class="text-[10px] font-bold text-[#D1D5DB]">Monthly</p>
+            <p class="text-sm font-extrabold text-[#FFFFFF] my-0.5">₹499</p>
+            <p class="text-[9px] font-extrabold text-[#F59E0B]">VIP Badge</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- Partner KYC Vehicle Registration -->
+      <div class="p-4 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2.5">
+        <h3 class="text-xs font-extrabold text-[#000000]">Partner KYC &amp; Vehicle Details</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="kycNameInput" placeholder="Driver Full Name" value="Aarav Sharma" class="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-bold text-[#000000]" />
+          <input type="text" id="kycVehicleNoInput" placeholder="Vehicle No (UP16...)" value="UP16 DB 4821" class="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-bold text-[#000000] uppercase" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="kycDlInput" placeholder="Driving License No." value="DL-142022009182" class="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-bold text-[#000000]" />
+          <button type="button" onclick="savePartnerKyc()" class="py-2 px-3 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Save KYC Profile</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 3: MY TRIPS & ORDERS (HISTORY + DIGITAL INVOICE RECEIPT)
+         ========================================================= -->
+    <section id="viewTrips" class="hidden flex-1 bg-[#FFFFFF] px-4 pt-3 pb-24 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-[#000000]">My Trips &amp; Orders</h2>
+          <p class="text-[11px] font-semibold text-[#6B7280]">Rides, Vehicle Rentals &amp; Home Tiffin Deliveries</p>
+        </div>
+        <button type="button" onclick="switchRole('customer')" class="px-3 py-1.5 rounded-full bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">+ New Ride</button>
+      </div>
+      <div id="tripHistoryList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 4: STEALTH OWNER ADMIN PANEL (5-TAP + 3-LAYER LOCKED)
+         ========================================================= -->
+    <section id="viewAdmin" class="hidden flex-1 bg-[#FFFFFF] px-4 pt-3 pb-24 space-y-4">
+      <div class="p-4 rounded-2xl bg-[#000000] text-[#FFFFFF] flex items-center justify-between">
+        <div>
+          <span class="px-2 py-0.5 rounded-full bg-[#F59E0B] text-[#000000] text-[9px] font-extrabold uppercase">Verified Owner Vault</span>
+          <h2 class="text-base font-extrabold mt-1">BookMyRide Admin Console</h2>
+          <p class="text-[11px] text-[#D1D5DB]">Locked UPI: subhan01@fam • 10% Commission</p>
+        </div>
+        <button type="button" onclick="lockAdminPanel()" class="px-3 py-2 rounded-xl bg-[#FFFFFF] text-[#000000] text-xs font-extrabold">
+          Lock Vault
+        </button>
+      </div>
+
+      <!-- Platform Metrics -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <p class="text-[10px] font-bold text-[#6B7280]">10% Revenue</p>
+          <p id="adminTotalCommission" class="text-base font-extrabold text-[#000000]">₹1,480</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <p class="text-[10px] font-bold text-[#6B7280]">Total Trips</p>
+          <p id="adminTotalRides" class="text-base font-extrabold text-[#000000]">42</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+          <p class="text-[10px] font-bold text-[#6B7280]">Owner UPI</p>
+          <p class="text-[11px] font-extrabold text-[#276EF1] truncate mt-1">subhan01@fam</p>
+        </div>
+      </div>
+
+      <!-- Partner Withdrawal Requests (₹100 - ₹10,000) -->
+      <div class="p-4 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+        <h3 class="text-xs font-extrabold text-[#000000] mb-2.5">Partner Withdrawal Requests</h3>
+        <div id="adminWithdrawalsList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- FLOATING AI ASSISTANT BUTTON -->
+    <button type="button" onclick="openAiModal()" aria-label="BookMyRide AI Assistant" class="fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-[#000000] text-[#FFFFFF] shadow-2xl border border-[#374151] flex items-center gap-2 text-xs font-extrabold active:scale-95 transition">
+      <span class="w-2 h-2 rounded-full bg-[#276EF1] gps-pulse"></span>
+      <span>BookMyRide AI</span>
+    </button>
+
+    <!-- =========================================================
+         MODALS (SETTINGS, UPI QR, WITHDRAWAL, SOS, CHAT, RECEIPT, OUTSTATION, PROFILE, AI, 3-LAYER ADMIN)
+         ========================================================= -->
+
+    <!-- 1. COMPLETE SETTINGS MODAL -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md max-h-[90vh] bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] flex flex-col overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="settings" class="w-4 h-4 text-[#000000]"></i>
+            <h3 class="text-sm font-extrabold text-[#000000]">Settings &amp; Preferences</h3>
+          </div>
+          <button type="button" onclick="closeModal('settingsModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold text-[#000000]">✕</button>
+        </div>
+
+        <div class="p-4 overflow-y-auto space-y-4">
+          <!-- 1. Account & Profile Settings -->
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2">
+            <p class="text-xs font-extrabold text-[#000000]">1. Account &amp; Profile Settings</p>
+            <input type="text" id="setProfileName" placeholder="Full Name" class="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="tel" id="setProfilePhone" placeholder="Phone Number" class="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+              <input type="email" id="setProfileEmail" placeholder="Gmail Address" class="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="saveSettingsProfile()" class="flex-1 py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Save Profile</button>
+              <button type="button" onclick="logoutUser()" class="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-extrabold text-[#B91C1C]">Logout</button>
+            </div>
+          </div>
+
+          <!-- 2. Saved Places (Favorites) -->
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2">
+            <p class="text-xs font-extrabold text-[#000000]">2. Saved Places (Home &amp; Work)</p>
+            <input type="text" id="setHomeAddress" placeholder="Home Address (e.g. Rabupura, UP)" class="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+            <input type="text" id="setWorkAddress" placeholder="Work / Office Address (e.g. Jewar Airport)" class="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+            <button type="button" onclick="saveFavoritePlaces()" class="w-full py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Save Home &amp; Work</button>
+          </div>
+
+          <!-- 3. App Language Settings -->
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB]">
+            <p class="text-xs font-extrabold text-[#000000] mb-2">3. App Language (9 Languages)</p>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="changeLanguage('en')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">English</button>
+              <button type="button" onclick="changeLanguage('hi')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">हिन्दी</button>
+              <button type="button" onclick="changeLanguage('mr')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">मराठी</button>
+              <button type="button" onclick="changeLanguage('ur')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">اردو (RTL)</button>
+              <button type="button" onclick="changeLanguage('bn')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">বাংলা</button>
+              <button type="button" onclick="changeLanguage('ta')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">தமிழ்</button>
+              <button type="button" onclick="changeLanguage('te')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">తెలుగు</button>
+              <button type="button" onclick="changeLanguage('gu')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">ગુજરાતી</button>
+              <button type="button" onclick="changeLanguage('pa')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold">ਪੰਜਾਬੀ</button>
+            </div>
+          </div>
+
+          <!-- 4. Notification & Sound Alerts -->
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2">
+            <p class="text-xs font-extrabold text-[#000000]">4. Notification &amp; Sound Alerts</p>
+            <label class="flex items-center justify-between text-xs font-bold text-[#111827]">
+              <span>Ride Status Alerts</span>
+              <input type="checkbox" id="toggleRideAlerts" checked onchange="saveNotificationPrefs()" class="w-4 h-4 accent-[#000000]" />
+            </label>
+            <label class="flex items-center justify-between text-xs font-bold text-[#111827]">
+              <span>Promotional Coupon Offers</span>
+              <input type="checkbox" id="togglePromoAlerts" checked onchange="saveNotificationPrefs()" class="w-4 h-4 accent-[#000000]" />
+            </label>
+            <label class="flex items-center justify-between text-xs font-bold text-[#111827]">
+              <span>Partner Ride Ringtone / Sound</span>
+              <input type="checkbox" id="toggleSoundAlerts" checked onchange="saveNotificationPrefs()" class="w-4 h-4 accent-[#000000]" />
+            </label>
+          </div>
+
+          <!-- 5. Privacy, Permissions & Security -->
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2">
+            <p class="text-xs font-extrabold text-[#000000]">5. Privacy, Permissions &amp; SOS Security</p>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="requestSinglePermission('gps')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[10px] font-extrabold">📍 GPS Check</button>
+              <button type="button" onclick="requestSinglePermission('notif')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[10px] font-extrabold">🔔 Notify</button>
+              <button type="button" onclick="requestSinglePermission('camera')" class="py-1.5 px-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[10px] font-extrabold">📷 Camera</button>
+            </div>
+            <input type="tel" id="setSosContact" placeholder="Emergency SOS Contact Number" value="112" class="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+            <button type="button" onclick="resetDemoCache()" class="w-full py-2 rounded-xl bg-[#FFFFFF] border border-[#FCA5A5] text-[#B91C1C] text-xs font-extrabold">
+              Clear App Cache / Reset Demo Data
+            </button>
+          </div>
+
+          <!-- 6. Help, Legal & App Info -->
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2 text-center">
+            <div class="h-8 px-3 rounded-xl bg-[#000000] inline-flex items-center justify-center mx-auto">
+              <svg viewBox="0 0 132 28" class="h-4 w-auto" role="img" aria-label="BookMyRide Logo">
+                <text x="66" y="20" fill="#FFFFFF" font-family="'Plus Jakarta Sans', sans-serif" font-weight="800" font-size="19.5" letter-spacing="-0.6" text-anchor="middle">BookMyRide</text>
+              </svg>
+            </div>
+            <p class="text-xs font-extrabold text-[#000000]">v1.0.0 — BookMyRide Official PWA</p>
+            <p class="text-[10px] font-semibold text-[#374151]">Owner UPI Lock: subhan01@fam • Terms &amp; Privacy Protected</p>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <a href="https://wa.me/917055408824" target="_blank" rel="noopener" class="py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold text-[#000000]">WhatsApp 7055408824</a>
+              <a href="mailto:mrfreehot84@gmail.com" class="py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-[11px] font-extrabold text-[#000000]">Email Support</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. OWNER-LOCKED UPI QR PAYMENT MODAL (subhan01@fam) -->
+    <div id="ownerUpiModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5 text-center">
+        <div class="flex items-center justify-between mb-3">
+          <span class="px-2.5 py-1 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] text-[10px] font-extrabold text-[#000000]">🔒 Owner Verified Payment Lock</span>
+          <button type="button" onclick="closeModal('ownerUpiModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+        <h3 id="upiModalPurpose" class="text-sm font-extrabold text-[#000000]">Ride Fare Payment</h3>
+        <p id="upiModalAmount" class="text-2xl font-extrabold text-[#000000] my-1">₹50</p>
+        <p class="text-xs font-bold text-[#276EF1] mb-3">Payable strictly to Owner UPI: <span class="underline">subhan01@fam</span></p>
+
+        <!-- Dynamic Scannable QR Container -->
+        <div class="w-44 h-44 mx-auto p-3 rounded-2xl bg-[#FFFFFF] border-2 border-[#000000] flex items-center justify-center mb-3">
+          <div id="dynamicUpiQrContainer"></div>
+        </div>
+
+        <a id="upiDeepLinkBtn" href="upi://pay?pa=subhan01@fam&pn=BookMyRide&am=50&cu=INR" class="block w-full py-2.5 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] mb-2">
+          Open PhonePe / GPay / Paytm App
+        </a>
+        <button type="button" onclick="confirmOwnerUpiPayment()" class="w-full py-3 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+          I Have Paid ₹<span id="upiConfirmBtnAmt">50</span> — Confirm Now ✅
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. PARTNER WITHDRAWAL MODAL (STRICT ₹100 TO ₹10,000 VALIDATION) -->
+    <div id="withdrawModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-[#000000]">Withdraw Partner Earnings</h3>
+          <button type="button" onclick="closeModal('withdrawModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+        <p class="text-xs font-semibold text-[#374151] mb-3">Enter an amount between <strong>₹100 (min)</strong> and <strong>₹10,000 (max)</strong>.</p>
+        <div class="space-y-2.5">
+          <input type="number" id="withdrawAmountInput" placeholder="Amount (₹100 – ₹10,000)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold text-[#000000] outline-none" />
+          <input type="text" id="withdrawUpiInput" placeholder="Your UPI ID (e.g. driver@okicici)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-bold text-[#000000] outline-none" />
+          <p id="withdrawErrorText" class="hidden text-xs font-extrabold text-[#B91C1C] bg-[#FEE2E2] p-2.5 rounded-xl"></p>
+          <button type="button" onclick="submitPartnerWithdrawal()" class="w-full py-3 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+            Submit Payout Request
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. SOS EMERGENCY & LIVE TRIP SHARE MODAL -->
+    <div id="sosModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#B91C1C] text-xs font-extrabold">🚨 Emergency Safety Shield</span>
+          <button type="button" onclick="closeModal('sosModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+        <p class="text-xs font-semibold text-[#374151] mb-3">Your live GPS coordinates, Partner details, and 4-digit Start PIN are ready to share immediately.</p>
+        <div class="space-y-2.5">
+          <a href="tel:112" class="block w-full py-3 rounded-xl bg-[#DC2626] text-[#FFFFFF] text-center text-xs font-extrabold">
+            📞 Call National Emergency (112)
+          </a>
+          <a id="sosWhatsappShareLink" href="https://wa.me/917055408824" target="_blank" rel="noopener" class="block w-full py-3 rounded-xl bg-[#000000] text-[#FFFFFF] text-center text-xs font-extrabold">
+            📲 Share Live Ride Details on WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. IN-APP DRIVER QUICK-CHAT DRAWER -->
+    <div id="chatDrawerModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-4 flex flex-col max-h-[80vh]">
+        <div class="flex items-center justify-between pb-2.5 border-b border-[#E5E7EB]">
+          <div>
+            <h3 class="text-xs font-extrabold text-[#000000]">Chat with Captain Aarav Sharma</h3>
+            <p class="text-[10px] font-bold text-[#276EF1]">UP16 DB 4821 • Live Trip Chat</p>
+          </div>
+          <button type="button" onclick="closeModal('chatDrawerModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+
+        <div id="chatMessagesBox" class="flex-1 overflow-y-auto py-3 space-y-2 min-h-[160px] max-h-[240px]"></div>
+
+        <!-- One-Tap Quick Messages -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar py-2 border-t border-[#E5E7EB]">
+          <button type="button" onclick="sendChatMessage('I am at the pickup point')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] border border-[#D1D5DB] text-[10px] font-extrabold text-[#000000] shrink-0">I am at the pickup point</button>
+          <button type="button" onclick="sendChatMessage('Please call me')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] border border-[#D1D5DB] text-[10px] font-extrabold text-[#000000] shrink-0">Please call me</button>
+          <button type="button" onclick="sendChatMessage('Coming in 2 mins')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] border border-[#D1D5DB] text-[10px] font-extrabold text-[#000000] shrink-0">Coming in 2 mins</button>
+          <button type="button" onclick="sendChatMessage('Handle tiffin carefully')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] border border-[#D1D5DB] text-[10px] font-extrabold text-[#000000] shrink-0">Handle tiffin carefully</button>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <input type="text" id="customChatInput" placeholder="Type message to driver..." class="flex-1 px-3 py-2 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-bold text-[#000000] outline-none" />
+          <button type="button" onclick="sendCustomChat()" class="px-4 py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. DIGITAL INVOICE RECEIPT MODAL -->
+    <div id="receiptModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5">
+        <div class="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+          <div class="h-7 px-2.5 rounded-lg bg-[#000000] flex items-center justify-center">
+            <span class="text-[#FFFFFF] text-xs font-extrabold">BookMyRide Invoice</span>
+          </div>
+          <button type="button" onclick="closeModal('receiptModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+        <div id="receiptBodyContent" class="py-3 space-y-2 text-xs"></div>
+        <button type="button" onclick="window.print()" class="w-full py-2.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold mt-2">
+          Print / Save Digital Receipt
+        </button>
+      </div>
+    </div>
+
+    <!-- 7. OUTSTATION TRIP PLANNER MODAL -->
+    <div id="outstationModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="outstationModalTitle" class="text-sm font-extrabold text-[#000000]">Outstation Trip to Kashmir</h3>
+          <button type="button" onclick="closeModal('outstationModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button type="button" id="outOneWayBtn" onclick="setOutstationType('oneway')" class="py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">One-Way</button>
+          <button type="button" id="outRoundBtn" onclick="setOutstationType('round')" class="py-2 rounded-xl bg-[#F3F4F6] text-[#000000] text-xs font-extrabold">Round-Trip (2x)</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <button type="button" id="outCabSedan" onclick="setOutstationCab(14, 'Sedan')" class="p-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-center text-[11px] font-extrabold">Sedan (₹14/km)</button>
+          <button type="button" id="outCabSuv" onclick="setOutstationCab(19, 'SUV')" class="p-2 rounded-xl bg-[#F3F4F6] text-[#000000] text-center text-[11px] font-extrabold">SUV (₹19/km)</button>
+          <button type="button" id="outCabTrav" onclick="setOutstationCab(26, 'Traveller')" class="p-2 rounded-xl bg-[#F3F4F6] text-[#000000] text-center text-[11px] font-extrabold">Traveller (₹26/km)</button>
+        </div>
+        <div class="p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] mb-3 flex items-center justify-between">
+          <div>
+            <p id="outstationCalcMeta" class="text-[11px] font-bold text-[#374151]">820 km × ₹14/km • Sedan</p>
+            <p id="outstationTotalPrice" class="text-lg font-extrabold text-[#000000]">₹11,480</p>
+          </div>
+          <button type="button" onclick="confirmOutstationBooking()" class="px-4 py-2.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+            Book Outstation
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. PROFILE / GMAIL ONE-TAP LOGIN MODAL -->
+    <div id="profileModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-[#000000]">Sign in to BookMyRide</h3>
+          <button type="button" onclick="closeModal('profileModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+
+        <!-- Official Google "G" Button -->
+        <button type="button" onclick="signInWithGoogle()" class="w-full py-3 px-4 rounded-2xl bg-[#FFFFFF] border-2 border-[#000000] text-xs font-extrabold text-[#000000] flex items-center justify-center gap-2.5 mb-3 active:scale-98">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span>Continue with Google / Gmail</span>
+        </button>
+
+        <!-- Quick One-Tap Gmail Accounts -->
+        <div class="p-3 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-2 mb-3">
+          <p class="text-[10px] font-extrabold uppercase text-[#6B7280]">Quick Gmail Account Chooser</p>
+          <button type="button" onclick="applyGmailAccount('Subhan Khan', 'subhankhan.dev@gmail.com')" class="w-full p-2 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] flex items-center justify-between text-left">
+            <div>
+              <p class="text-xs font-extrabold text-[#000000]">Subhan Khan</p>
+              <p class="text-[10px] font-semibold text-[#6B7280]">subhankhan.dev@gmail.com</p>
+            </div>
+            <span class="text-[10px] font-extrabold text-[#276EF1]">Use Gmail →</span>
+          </button>
+          <div class="flex gap-1.5">
+            <input type="email" id="customGmailInput" placeholder="Enter your @gmail.com" class="flex-1 px-2.5 py-2 rounded-xl bg-[#FFFFFF] border border-[#D1D5DB] text-xs font-bold text-[#000000]" />
+            <button type="button" onclick="loginCustomGmail()" class="px-3 py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Login</button>
+          </div>
+        </div>
+
+        <button type="button" onclick="continueAsGuest()" class="w-full py-2.5 rounded-xl bg-[#F3F4F6] text-xs font-extrabold text-[#000000]">
+          Continue as Guest
+        </button>
+      </div>
+    </div>
+
+    <!-- 9. BOOKMYRIDE AI ASSISTANT MODAL -->
+    <div id="aiModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-4 flex flex-col max-h-[82vh]">
+        <div class="flex items-center justify-between pb-2.5 border-b border-[#E5E7EB]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#276EF1]"></span>
+            <h3 class="text-xs font-extrabold text-[#000000]">BookMyRide AI Copilot</h3>
+          </div>
+          <button type="button" onclick="closeModal('aiModal')" class="w-8 h-8 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+        <div id="aiChatHistory" class="flex-1 overflow-y-auto py-3 space-y-2 min-h-[160px] max-h-[250px]">
+          <div class="p-3 rounded-2xl bg-[#F3F4F6] text-xs font-semibold text-[#000000]">
+            Namaste! Ask me about Bike/Car fares, Home Tiffin delivery, Pro Pass 0% commission plans, or Kashmir/Delhi/Lucknow outstation trips.
+          </div>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar py-2 border-t border-[#E5E7EB]">
+          <button type="button" onclick="askAiQuick('What are the promo codes?')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[10px] font-extrabold shrink-0">Promo Codes?</button>
+          <button type="button" onclick="askAiQuick('How does Tiffin Delivery work?')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[10px] font-extrabold shrink-0">Tiffin Delivery</button>
+          <button type="button" onclick="askAiQuick('Partner Pro Pass & Withdrawal rules')" class="px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[10px] font-extrabold shrink-0">Partner Rules</button>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <input type="text" id="aiUserInput" placeholder="Ask BookMyRide AI..." class="flex-1 px-3 py-2 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-bold text-[#000000] outline-none" />
+          <button type="button" onclick="sendAiPrompt()" class="px-4 py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Ask</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. 5-STAR RATING MODAL AFTER TRIP COMPLETION -->
+    <div id="ratingModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-[#FFFFFF] rounded-t-[28px] sm:rounded-3xl border border-[#E5E7EB] p-5 text-center">
+        <h3 class="text-base font-extrabold text-[#000000]">Rate Your Captain</h3>
+        <p class="text-xs font-semibold text-[#6B7280] mt-0.5">Aarav Sharma • UP16 DB 4821</p>
+        <div class="flex justify-center gap-2 my-4">
+          <button type="button" onclick="setStarRating(1)" id="star-1" class="text-3xl text-[#F59E0B]">★</button>
+          <button type="button" onclick="setStarRating(2)" id="star-2" class="text-3xl text-[#F59E0B]">★</button>
+          <button type="button" onclick="setStarRating(3)" id="star-3" class="text-3xl text-[#F59E0B]">★</button>
+          <button type="button" onclick="setStarRating(4)" id="star-4" class="text-3xl text-[#F59E0B]">★</button>
+          <button type="button" onclick="setStarRating(5)" id="star-5" class="text-3xl text-[#F59E0B]">★</button>
+        </div>
+        <input type="text" id="ratingFeedbackInput" placeholder="Write feedback (On time, Safe ride, Tiffin intact)..." class="w-full px-3 py-2.5 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-bold text-[#000000] mb-3 outline-none" />
+        <button type="button" onclick="submitTripRating()" class="w-full py-3 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+          Submit 5-Star Review &amp; Save Receipt
+        </button>
+      </div>
+    </div>
+
+    <!-- 11. STEALTH 3-LAYER OWNER ADMIN AUTHENTICATION VAULT (5-TAP LOGO TRIGGER) -->
+    <div id="adminLockModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-[#FFFFFF] rounded-3xl border border-[#E5E7EB] p-5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="px-2.5 py-1 rounded-full bg-[#000000] text-[#FFFFFF] text-[10px] font-extrabold uppercase">Owner Security Vault</span>
+          <button type="button" onclick="closeModal('adminLockModal')" class="w-7 h-7 rounded-full bg-[#F3F4F6] text-xs font-extrabold">✕</button>
+        </div>
+
+        <!-- Layer 1: Owner Phone + 6-Digit OTP -->
+        <div id="adminLayer1" class="space-y-2.5">
+          <p class="text-xs font-extrabold text-[#000000]">Layer 1/3: Verified Owner Phone &amp; OTP</p>
+          <input type="tel" id="adminPhoneInput" placeholder="Enter Owner Phone Number" class="w-full px-3 py-2.5 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold text-[#000000]" />
+          <button type="button" onclick="sendAdminOtp()" class="w-full py-2.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Send 6-Digit OTP</button>
+          <div id="adminOtpBox" class="hidden space-y-2 pt-2 border-t border-[#E5E7EB]">
+            <p id="adminOtpHint" class="text-[11px] font-extrabold text-[#276EF1]">OTP Sent: 849201</p>
+            <input type="text" id="adminOtpInput" maxlength="6" placeholder="Enter 6-Digit OTP" class="w-full px-3 py-2 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold tracking-widest text-[#000000]" />
+            <button type="button" onclick="verifyAdminLayer1()" class="w-full py-2.5 rounded-xl bg-[#276EF1] text-[#FFFFFF] text-xs font-extrabold">Verify OTP → Layer 2</button>
+          </div>
+          <p id="adminLayer1Err" class="hidden text-xs font-extrabold text-[#B91C1C]"></p>
+        </div>
+
+        <!-- Layer 2: 6-Digit Secret Password -->
+        <div id="adminLayer2" class="hidden space-y-2.5">
+          <p class="text-xs font-extrabold text-[#000000]">Layer 2/3: 6-Digit Owner Secret PIN</p>
+          <input type="password" id="adminPinSecretInput" maxlength="6" placeholder="Enter 6-Digit Secret PIN" class="w-full px-3 py-2.5 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB] text-xs font-extrabold tracking-widest text-[#000000]" />
+          <button type="button" onclick="verifyAdminLayer2()" class="w-full py-2.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">Verify PIN → Layer 3</button>
+          <p id="adminLayer2Err" class="hidden text-xs font-extrabold text-[#B91C1C]"></p>
+        </div>
+
+        <!-- Layer 3: Biometric Face ID / Fingerprint Scan -->
+        <div id="adminLayer3" class="hidden text-center space-y-3">
+          <p class="text-xs font-extrabold text-[#000000]">Layer 3/3: Device Biometric Scan</p>
+          <div class="relative w-24 h-24 mx-auto rounded-2xl bg-[#F3F4F6] border-2 border-[#000000] flex items-center justify-center overflow-hidden">
+            <span class="text-3xl">👤</span>
+            <div class="laser-line absolute left-0 right-0 h-0.5 bg-[#276EF1]"></div>
+          </div>
+          <button type="button" onclick="completeAdminBiometric()" class="w-full py-3 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold">
+            Verify Face ID / Fingerprint &amp; Unlock
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =========================================================
+       COMPLETE JAVASCRIPT ENGINE (100% TRY/CATCH PROTECTED)
+       ========================================================= -->
+  <script>
+    const APP_CONFIG = {
+      APP_NAME: "BookMyRide",
+      OWNER_UPI_ID: "subhan01@fam",
+      OWNER_PHONE: "7055408824",
+      OWNER_SECRET_PASSWORD: "123456",
+      PLATFORM_COMMISSION_PERCENT: 10,
+      MIN_WITHDRAWAL_AMOUNT: 100,
+      MAX_WITHDRAWAL_AMOUNT: 10000,
+      WHATSAPP_SUPPORT_NUMBER: "917055408824",
+      WHATSAPP_SUPPORT_LINK: "https://wa.me/917055408824",
+      EMAIL_SUPPORT: "mrfreehot84@gmail.com",
+      CLOUDFLARE_WORKER_API: "https://bookmyride-api.workers.dev",
+      FIREBASE_CONFIG: {
+        apiKey: "",
+        authDomain: "bookmyride-app.firebaseapp.com",
+        projectId: "bookmyride-app"
+      }
+    };
+
+    const TRANSLATIONS = {
+      en: { navCustomer: "Customer", navPartner: "Partner / Driver", navTrips: "My Trips", chooseService: "Choose Your Service", srvBike: "Bike Ride", srvCar: "Car / Taxi", srvRent: "Rent Vehicle", srvTiffin: "Tiffin / Parcel", outstationTitle: "Plan Your Outstation Trip", supportTitle: "Direct Help & Customer Support" },
+      hi: { navCustomer: "ग्राहक", navPartner: "पार्टनर / ड्राइवर", navTrips: "मेरी यात्राएं", chooseService: "अपनी सेवा चुनें", srvBike: "बाइक राइड", srvCar: "कार / टैक्सी", srvRent: "वाहन किराए पर", srvTiffin: "टिफिन / पार्सल", outstationTitle: "आउटस्टेशन यात्रा बुक करें", supportTitle: "सहायता और कस्टमर सपोर्ट" },
+      mr: { navCustomer: "ग्राहक", navPartner: "पार्टनर / ड्रायव्हर", navTrips: "माझ्या सहली", chooseService: "तुमची सेवा निवडा", srvBike: "बाईक राईड", srvCar: "कार / टॅक्सी", srvRent: "वाहन भाड्याने", srvTiffin: "टिफिन / पार्सल", outstationTitle: "आउटस्टेशन सहल नियोजित करा", supportTitle: "थेट मदत आणि सपोर्ट" },
+      ur: { navCustomer: "کسٹمر", navPartner: "پارٹنر / ڈرائیور", navTrips: "میرے سفر", chooseService: "اپنی سروس منتخب کریں", srvBike: "بائیک رائیڈ", srvCar: "کار / ٹیکسی", srvRent: "گاڑی کرایہ پر", srvTiffin: "ٹفن / پارسل", outstationTitle: "آؤٹ اسٹیشن سفر کا منصوبہ", supportTitle: "براہ راست مدد اور سپورٹ" },
+      bn: { navCustomer: "গ্রাহক", navPartner: "পার্টনার / ড্রাইভার", navTrips: "আমার ট্রিপ", chooseService: "আপনার পরিষেবা বেছে নিন", srvBike: "বাইক রাইড", srvCar: "কার / ট্যাক্সি", srvRent: "গাড়ি ভাড়া", srvTiffin: "টিফিন / পার্সেল", outstationTitle: "আউটস্টেশন ট্রিপ পরিকল্পনা", supportTitle: "সরাসরি সাহায্য ও সাপোর্ট" },
+      ta: { navCustomer: "வாடிக்கையாளர்", navPartner: "பார்ட்னர் / ஓட்டுநர்", navTrips: "என் பயணங்கள்", chooseService: "சேவையைத் தேர்ந்தெடுக்கவும்", srvBike: "பைக் சவாரி", srvCar: "கார் / டாக்ஸி", srvRent: "வாகன வாடகை", srvTiffin: "டிபன் / பார்சல்", outstationTitle: "வெளியூர் பயணம் திட்டமிடுங்கள்", supportTitle: "நேரடி உதவி மற்றும் ஆதரவு" },
+      te: { navCustomer: "కస్టమర్", navPartner: "పార్ట్‌నర్ / డ్రైవర్", navTrips: "నా ప్రయాణాలు", chooseService: "మీ సేవను ఎంచుకోండి", srvBike: "బైక్ రైడ్", srvCar: "కార్ / టాక్సీ", srvRent: "వాహన అద్దె", srvTiffin: "టిఫిన్ / పార్శిల్", outstationTitle: "అవుట్‌స్టేషన్ ట్రిప్ ప్లాన్", supportTitle: "నేరుగా సహాయం & సపోర్ట్" },
+      gu: { navCustomer: "ગ્રાહક", navPartner: "પાર્ટનર / ડ્રાઇવર", navTrips: "મારી મુસાફરી", chooseService: "તમારી સેવા પસંદ કરો", srvBike: "બાઇક રાઇડ", srvCar: "કાર / ટેક્સી", srvRent: "વાહન ભાડે", srvTiffin: "ટિફિન / પાર્સલ", outstationTitle: "આઉટસ્ટેશન ટ્રિપ પ્લાન", supportTitle: "સીધી મદદ અને સપોર્ટ" },
+      pa: { navCustomer: "ਗਾਹਕ", navPartner: "ਪਾਰਟਨਰ / ਡਰਾਈਵਰ", navTrips: "ਮੇਰੇ ਸਫ਼ਰ", chooseService: "ਆਪਣੀ ਸੇਵਾ ਚੁਣੋ", srvBike: "ਬਾਈਕ ਰਾਈਡ", srvCar: "ਕਾਰ / ਟੈਕਸੀ", srvRent: "ਗੱਡੀ ਕਿਰਾਏ 'ਤੇ", srvTiffin: "ਟਿਫਿਨ / ਪਾਰਸਲ", outstationTitle: "ਆਊਟਸਟੇਸ਼ਨ ਯਾਤਰਾ ਪਲਾਨ", supportTitle: "ਸਿੱਧੀ ਮਦਦ ਅਤੇ ਸਪੋਰਟ" }
+    };
+
+    const OFFLINE_PLACES = [
+      { display_name: "Rabupura, Gautam Buddha Nagar, Uttar Pradesh, 203209, India", lat: 28.2528, lon: 77.6031 },
+      { display_name: "Raghupura, Gautam Buddha Nagar, Uttar Pradesh, 203209, India", lat: 28.2610, lon: 77.6120 },
+      { display_name: "Jewar, Gautam Buddha Nagar, Uttar Pradesh, 203135, India", lat: 28.1289, lon: 77.5562 },
+      { display_name: "Dankaur, Gautam Buddha Nagar, Uttar Pradesh, 203201, India", lat: 28.3489, lon: 77.5539 },
+      { display_name: "Greater Noida, Gautam Buddha Nagar, Uttar Pradesh, 201310, India", lat: 28.4744, lon: 77.5040 },
+      { display_name: "Noida Sector 62, Gautam Buddha Nagar, Uttar Pradesh, 201309, India", lat: 28.6271, lon: 77.3724 },
+      { display_name: "Connaught Place, New Delhi, Delhi, 110001, India", lat: 28.6315, lon: 77.2167 },
+      { display_name: "Meerut Cantt, Meerut, Uttar Pradesh, 250001, India", lat: 28.9938, lon: 77.7064 },
+      { display_name: "Hazratganj, Lucknow, Uttar Pradesh, 226001, India", lat: 26.8467, lon: 80.9462 },
+      { display_name: "Dal Lake, Srinagar, Jammu and Kashmir, 190001, India", lat: 34.1106, lon: 74.8683 },
+      { display_name: "Bandra West, Mumbai, Maharashtra, 400050, India", lat: 19.0596, lon: 72.8295 }
+    ];
+
+    let appState = {
+      role: "customer",
+      lang: "en",
+      service: "bike",
+      rentalHours: 0,
+      packageType: "Tiffin Box",
+      pickup: { name: "Rabupura, Gautam Buddha Nagar, Uttar Pradesh, 203209, India", lat: 28.2528, lng: 77.6031 },
+      drop: { name: "Jewar, Gautam Buddha Nagar, Uttar Pradesh, 203135, India", lat: 28.1289, lng: 77.5562 },
+      distanceKm: 15.2,
+      etaMins: 24,
+      promoCode: "",
+      discountAmount: 0,
+      finalFare: 91,
+      baseFare: 91,
+      partner: {
+        online: false,
+        commBalance: 120,
+        earningsBalance: 850,
+        bikeRate: 6,
+        carRate: 15,
+        proPass: null,
+        name: "Aarav Sharma",
+        vehicleNo: "UP16 DB 4821",
+        dlNo: "DL-142022009182"
+      },
+      admin: {
+        unlocked: false,
+        totalCommission: 1480,
+        totalRides: 42,
+        withdrawals: [
+          { id: "WD-101", partner: "Aarav Sharma", amount: 500, upi: "aarav.rider@okaxis", status: "Pending" },
+          { id: "WD-102", partner: "Vikram Singh", amount: 1200, upi: "vikramcab@ybl", status: "Paid" }
+        ]
+      },
+      user: {
+        name: "Guest User",
+        email: "guest@bookmyride.in",
+        phone: "9876543210",
+        homePlace: "Rabupura, Gautam Buddha Nagar, Uttar Pradesh, 203209, India",
+        workPlace: "Jewar, Gautam Buddha Nagar, Uttar Pradesh, 203135, India"
+      },
+      activeTrip: null,
+      chatMessages: [
+        { sender: "driver", text: "Namaste! I am assigned to your BookMyRide booking. Share your 4-digit Start PIN when we meet." }
+      ],
+      trips: [
+        { id: "BMR-8841", date: "25 Dec 2026, 06:40 PM", service: "Bike Ride", pickup: "Rabupura, UP", drop: "Jewar, UP", km: 15.2, baseFare: 91, discount: 20, finalFare: 71, payMode: "UPI (subhan01@fam)", pin: "4829", rating: 5 },
+        { id: "BMR-8819", date: "24 Dec 2026, 01:15 PM", service: "Tiffin Box", pickup: "Home Kitchen, Rabupura", drop: "Office Desk, Greater Noida", km: 24.0, baseFare: 144, discount: 30, finalFare: 114, payMode: "Cash", pin: "7391", rating: 5 }
+      ],
+      pendingUpiContext: { amount: 50, purpose: "Ride Payment", type: "ride", passPlan: null },
+      outstation: { city: "Kashmir", baseKm: 820, tripType: "oneway", ratePerKm: 14, cabName: "Sedan" },
+      selectedRating: 5
+    };
+
+    let mapInstance = null;
+    let pickupMarker = null;
+    let dropMarker = null;
+    let routePolyline = null;
+    let logoTapCount = 0;
+    let logoTapTimer = null;
+    let generatedAdminOtp = "849201";
+    let searchDebounceTimer = null;
+
+    // Safe Icon Renderer
+    function safeCreateIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === "function") {
+          window.lucide.createIcons();
+        }
+      } catch (err) {
+        console.error("Lucide init skipped:", err);
+      }
+    }
+
+    // Toast Helper
+    function showToast(msg) {
+      try {
+        const banner = document.getElementById("toastBanner");
+        const text = document.getElementById("toastText");
+        if (!banner || !text) return;
+        text.textContent = msg;
+        banner.classList.remove("hidden");
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(hideToast, 3400);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function hideToast() {
+      try {
+        const banner = document.getElementById("toastBanner");
+        if (banner) banner.classList.add("hidden");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function openModal(id) {
+      try {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("hidden");
+        safeCreateIcons();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function closeModal(id) {
+      try {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Load & Persist State
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem("bmr_pro_state_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = { ...appState, ...parsed };
+          appState.partner = { ...appState.partner, ...(parsed.partner || {}) };
+          appState.user = { ...appState.user, ...(parsed.user || {}) };
+          appState.admin = { ...appState.admin, ...(parsed.admin || {}) };
+        }
+      } catch (err) {
+        console.error("Storage read error:", err);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem("bmr_pro_state_v1", JSON.stringify(appState));
+      } catch (err) {
+        console.error("Storage write error:", err);
+      }
+    }
+
+    // Role Switcher
+    function switchRole(role) {
+      try {
+        appState.role = role;
+        const views = {
+          customer: document.getElementById("viewCustomer"),
+          partner: document.getElementById("viewPartner"),
+          trips: document.getElementById("viewTrips"),
+          admin: document.getElementById("viewAdmin")
+        };
+        const tabs = {
+          customer: document.getElementById("tabCustomer"),
+          partner: document.getElementById("tabPartner"),
+          trips: document.getElementById("tabTrips"),
+          admin: document.getElementById("tabAdmin")
+        };
+
+        Object.keys(views).forEach((key) => {
+          if (views[key]) {
+            if (key === role) views[key].classList.remove("hidden");
+            else views[key].classList.add("hidden");
+          }
+          if (tabs[key]) {
+            if (key === role) {
+              tabs[key].classList.add("bg-[#000000]", "text-[#FFFFFF]");
+              tabs[key].classList.remove("text-[#000000]");
+            } else {
+              tabs[key].classList.remove("bg-[#000000]", "text-[#FFFFFF]");
+              tabs[key].classList.add("text-[#000000]");
+            }
+          }
+        });
+
+        if (role === "customer" && mapInstance) {
+          setTimeout(() => {
+            try { mapInstance.invalidateSize(); } catch (e) {}
+          }, 80);
+        }
+        if (role === "trips") renderTripHistory();
+        if (role === "admin") renderAdminPanel();
+        if (role === "partner") syncPartnerUI();
+      } catch (err) {
+        console.error("switchRole error:", err);
+      }
+    }
+
+    // 9-Language Translation Engine
+    function changeLanguage(lang) {
+      try {
+        appState.lang = lang;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+        const sel = document.getElementById("languageSelector");
+        if (sel) sel.value = lang;
+
+        const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (dict[key]) el.textContent = dict[key];
+        });
+        saveState();
+        showToast("Language switched to " + lang.toUpperCase());
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Initialize Leaflet OpenStreetMap + OSRM Road Routing
+    function initStreetMap() {
+      try {
+        if (typeof L === "undefined") {
+          document.getElementById("osmFallbackFrame")?.classList.remove("hidden");
+          return;
+        }
+        const mapEl = document.getElementById("map");
+        if (!mapEl) return;
+
+        mapInstance = L.map("map", { zoomControl: false, attributionControl: false }).setView([appState.pickup.lat, appState.pickup.lng], 12);
+
+        const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19
+        });
+
+        let tileLoaded = false;
+        tiles.on("tileload", () => { tileLoaded = true; });
+        tiles.on("tileerror", () => {
+          if (!tileLoaded) {
+            document.getElementById("osmFallbackFrame")?.classList.remove("hidden");
+          }
+        });
+        tiles.addTo(mapInstance);
+
+        const pickupIcon = L.divIcon({
+          className: "",
+          html: '<div style="width:16px;height:16px;border-radius:9999px;background:#276EF1;border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+
+        const dropIcon = L.divIcon({
+          className: "",
+          html: '<div style="width:16px;height:16px;border-radius:4px;background:#000000;border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+
+        pickupMarker = L.marker([appState.pickup.lat, appState.pickup.lng], { icon: pickupIcon }).addTo(mapInstance);
+        dropMarker = L.marker([appState.drop.lat, appState.drop.lng], { icon: dropIcon }).addTo(mapInstance);
+
+        setTimeout(() => {
+          try { mapInstance.invalidateSize(); } catch (e) {}
+        }, 150);
+
+        fetchOsrmRoadRoute();
+      } catch (err) {
+        console.error("Map init error:", err);
+        document.getElementById("osmFallbackFrame")?.classList.remove("hidden");
+      }
+    }
+
+    // Haversine Distance Helper
+    function calcHaversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.max(1.2, Number((R * c * 1.18).toFixed(1)));
+    }
+
+    // Real Turn-by-Turn Street Routing via OSRM
+    async function fetchOsrmRoadRoute() {
+      try {
+        const { pickup, drop } = appState;
+        if (pickupMarker) pickupMarker.setLatLng([pickup.lat, pickup.lng]);
+        if (dropMarker) dropMarker.setLatLng([drop.lat, drop.lng]);
+
+        const url = `https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${drop.lng},${drop.lat}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+
+        if (data && data.routes && data.routes.length > 0) {
+          const route = data.routes[0];
+          appState.distanceKm = Math.max(1.0, Number((route.distance / 1000).toFixed(1)));
+          appState.etaMins = Math.max(4, Math.ceil(route.duration / 60));
+
+          const latLngs = route.geometry.coordinates.map((c) => [c[1], c[0]]);
+          if (mapInstance) {
+            if (routePolyline) mapInstance.removeLayer(routePolyline);
+            routePolyline = L.polyline(latLngs, { color: "#276EF1", weight: 5, opacity: 0.92 }).addTo(mapInstance);
+            mapInstance.fitBounds(routePolyline.getBounds(), { padding: [36, 36] });
+          }
+        } else {
+          throw new Error("Fallback to Haversine");
+        }
+      } catch (err) {
+        appState.distanceKm = calcHaversineKm(appState.pickup.lat, appState.pickup.lng, appState.drop.lat, appState.drop.lng);
+        appState.etaMins = Math.max(5, Math.ceil(appState.distanceKm * 1.8));
+        if (mapInstance) {
+          if (routePolyline) mapInstance.removeLayer(routePolyline);
+          routePolyline = L.polyline([[appState.pickup.lat, appState.pickup.lng], [appState.drop.lat, appState.drop.lng]], { color: "#276EF1", weight: 5 }).addTo(mapInstance);
+          mapInstance.fitBounds(routePolyline.getBounds(), { padding: [36, 36] });
+        }
+      }
+      recalculateFare();
+    }
+
+    // Live Device GPS Geolocation
+    function locateUserGps(announce) {
+      try {
+        if (!navigator.geolocation) {
+          if (announce) showToast("GPS centered on default location");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = Number(pos.coords.latitude.toFixed(4));
+            const lng = Number(pos.coords.longitude.toFixed(4));
+            appState.pickup = { name: `Current GPS (${lat}, ${lng})`, lat, lng };
+            const pInput = document.getElementById("pickupInput");
+            if (pInput) pInput.value = appState.pickup.name;
+            const label = document.getElementById("liveCoordsLabel");
+            if (label) label.textContent = `GPS ${lat}, ${lng}`;
+            fetchOsrmRoadRoute();
+            if (announce) showToast("Centered on your live street GPS!");
+          },
+          () => {
+            if (announce) showToast("Using saved pickup GPS coordinates");
+          },
+          { timeout: 5000 }
+        );
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Real-Time Nominatim Village, Town & City Autocomplete
+    function handleLocationSearch(field, query) {
+      try {
+        clearTimeout(searchDebounceTimer);
+        const box = document.getElementById(field === "pickup" ? "pickupSuggestions" : "dropSuggestions");
+        if (!box) return;
+
+        const trimmed = (query || "").trim();
+        if (trimmed.length < 3) {
+          box.classList.add("hidden");
+          return;
+        }
+
+        searchDebounceTimer = setTimeout(async () => {
+          let results = OFFLINE_PLACES.filter((p) => p.display_name.toLowerCase().includes(trimmed.toLowerCase()));
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&addressdetails=1&limit=5&q=${encodeURIComponent(trimmed)}`);
+            const apiData = await res.json();
+            if (Array.isArray(apiData) && apiData.length > 0) {
+              results = apiData.map((item) => ({
+                display_name: item.display_name,
+                lat: parseFloat(item.lat),
+                lon: parseFloat(item.lon)
+              }));
+            }
+          } catch (e) {
+            // Keep offline village/town matches
+          }
+
+          if (results.length === 0) {
+            box.classList.add("hidden");
+            return;
+          }
+
+          box.innerHTML = results.map((place, idx) => `
+            <button type="button" data-idx="${idx}" class="w-full px-3 py-2.5 text-left hover:bg-[#F3F4F6] flex items-start gap-2">
+              <span class="text-xs mt-0.5">📍</span>
+              <span class="text-xs font-bold text-[#000000] leading-snug">${place.display_name}</span>
+            </button>
+          `).join("");
+
+          box.querySelectorAll("button").forEach((btn, i) => {
+            btn.onclick = () => selectLocationSuggestion(field, results[i]);
+          });
+          box.classList.remove("hidden");
+        }, 250);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function selectLocationSuggestion(field, place) {
+      try {
+        const box = document.getElementById(field === "pickup" ? "pickupSuggestions" : "dropSuggestions");
+        const input = document.getElementById(field === "pickup" ? "pickupInput" : "dropInput");
+        if (box) box.classList.add("hidden");
+        if (input) input.value = place.display_name;
+
+        if (field === "pickup") {
+          appState.pickup = { name: place.display_name, lat: place.lat, lng: place.lon };
+        } else {
+          appState.drop = { name: place.display_name, lat: place.lat, lng: place.lon };
+        }
+        fetchOsrmRoadRoute();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function clearLocationField(field) {
+      try {
+        const input = document.getElementById(field === "pickup" ? "pickupInput" : "dropInput");
+        const box = document.getElementById(field === "pickup" ? "pickupSuggestions" : "dropSuggestions");
+        if (input) { input.value = ""; input.focus(); }
+        if (box) box.classList.add("hidden");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function applySavedPlace(type) {
+      try {
+        const addr = type === "home" ? appState.user.homePlace : appState.user.workPlace;
+        if (!addr) {
+          openSettingsModal();
+          return;
+        }
+        document.getElementById("dropInput").value = addr;
+        handleLocationSearch("drop", addr.split(",")[0]);
+        showToast(`Drop set to ${type.toUpperCase()}`);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Service Selection & Live Fare Calculation
+    function selectService(srv) {
+      try {
+        appState.service = srv;
+        ["bike", "car", "rent", "tiffin"].forEach((key) => {
+          const btn = document.getElementById("srv-" + key);
+          if (!btn) return;
+          if (key === srv) {
+            btn.classList.add("bg-[#000000]", "text-[#FFFFFF]", "border-[#000000]");
+            btn.classList.remove("bg-[#F3F4F6]", "text-[#000000]", "border-[#E5E7EB]");
+          } else {
+            btn.classList.remove("bg-[#000000]", "text-[#FFFFFF]", "border-[#000000]");
+            btn.classList.add("bg-[#F3F4F6]", "text-[#000000]", "border-[#E5E7EB]");
+          }
+        });
+
+        document.getElementById("rentalPackageBox")?.classList.toggle("hidden", srv !== "rent");
+        document.getElementById("tiffinDetailsBox")?.classList.toggle("hidden", srv !== "tiffin");
+        recalculateFare();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function selectRentalPkg(hours, label) {
+      try {
+        appState.rentalHours = hours;
+        [0, 2, 4, 8].forEach((h) => {
+          const b = document.getElementById("rpkg-" + h);
+          if (!b) return;
+          if (h === hours) {
+            b.classList.add("bg-[#000000]", "text-[#FFFFFF]");
+            b.classList.remove("bg-[#FFFFFF]", "text-[#000000]");
+          } else {
+            b.classList.remove("bg-[#000000]", "text-[#FFFFFF]");
+            b.classList.add("bg-[#FFFFFF]", "text-[#000000]");
+          }
+        });
+        recalculateFare();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function selectPackageType(type) {
+      try {
+        appState.packageType = type;
+        const map = { "Tiffin Box": "pkg-tiffin", "Documents": "pkg-docs", "Parcel": "pkg-parcel" };
+        Object.keys(map).forEach((k) => {
+          const btn = document.getElementById(map[k]);
+          if (!btn) return;
+          if (k === type) {
+            btn.classList.add("bg-[#000000]", "text-[#FFFFFF]");
+            btn.classList.remove("bg-[#FFFFFF]", "text-[#000000]");
+          } else {
+            btn.classList.remove("bg-[#000000]", "text-[#FFFFFF]");
+            btn.classList.add("bg-[#FFFFFF]", "text-[#000000]");
+          }
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function recalculateFare() {
+      try {
+        const km = appState.distanceKm || 8.4;
+        const bikeRate = Number(appState.partner.bikeRate) || 6;
+        const carRate = Number(appState.partner.carRate) || 15;
+        let base = 0;
+        let formula = "";
+
+        if (appState.service === "bike") {
+          base = Math.max(20, Math.round(km * bikeRate));
+          formula = `${km} km × ₹${bikeRate}/km (Bike Rate)`;
+        } else if (appState.service === "car") {
+          base = Math.max(50, Math.round(km * carRate));
+          formula = `${km} km × ₹${carRate}/km (Car Rate)`;
+        } else if (appState.service === "rent") {
+          if (appState.rentalHours > 0) {
+            base = appState.rentalHours * 150;
+            formula = `${appState.rentalHours} Hrs Rental Package`;
+          } else {
+            base = Math.max(60, Math.round(km * carRate));
+            formula = `${km} km × ₹${carRate}/km (Rent Per-KM)`;
+          }
+        } else if (appState.service === "tiffin") {
+          base = Math.max(25, Math.round(km * bikeRate));
+          formula = `${km} km × ₹${bikeRate}/km (${appState.packageType})`;
+        }
+
+        let discount = 0;
+        if (appState.promoCode === "FIRST50") {
+          discount = Math.min(30, Math.round(base * 0.5));
+        } else if (appState.promoCode === "BOOK20") {
+          discount = base >= 35 ? 20 : Math.max(0, base - 10);
+        }
+
+        const finalAmt = Math.max(10, base - discount);
+        appState.baseFare = base;
+        appState.discountAmount = discount;
+        appState.finalFare = finalAmt;
+
+        document.getElementById("activeRateHint").textContent = `Bike ₹${bikeRate}/km • Car ₹${carRate}/km`;
+        document.getElementById("fareFormulaLabel").textContent = formula;
+        document.getElementById("baseFareValue").textContent = `₹${base}`;
+        document.getElementById("finalFareDisplay").textContent = `₹${finalAmt}`;
+        document.getElementById("fareEtaDisplay").textContent = `${appState.etaMins} mins • ${km} km`;
+        document.getElementById("mapEtaBadge").textContent = `${km} km • ${appState.etaMins} mins`;
+        document.getElementById("confirmPayUpiBtn").innerHTML = `<span>Confirm &amp; Pay ₹${finalAmt}</span>`;
+
+        const promoRow = document.getElementById("promoDiscountRow");
+        if (discount > 0) {
+          promoRow.classList.remove("hidden");
+          document.getElementById("promoAppliedLabel").textContent = `Coupon ${appState.promoCode} Applied`;
+          document.getElementById("promoDiscountAmount").textContent = `-₹${discount}`;
+        } else {
+          promoRow.classList.add("hidden");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Promo Coupon Engine
+    function quickApplyPromo(code) {
+      try {
+        document.getElementById("promoCodeInput").value = code;
+        applyPromoCode();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function applyPromoCode() {
+      try {
+        const code = (document.getElementById("promoCodeInput").value || "").trim().toUpperCase();
+        if (code === "FIRST50" || code === "BOOK20") {
+          appState.promoCode = code;
+          recalculateFare();
+          showToast(`Promo ${code} applied!`);
+        } else {
+          showToast("Invalid code. Try FIRST50 or BOOK20");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function removePromoCode() {
+      try {
+        appState.promoCode = "";
+        document.getElementById("promoCodeInput").value = "";
+        recalculateFare();
+        showToast("Promo removed");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Booking & Owner UPI QR Flow
+    function initiateBooking(payMode) {
+      try {
+        if (payMode === "upi") {
+          openOwnerUpiModal(appState.finalFare, `BookMyRide ${appState.service.toUpperCase()} Fare`, "ride");
+        } else {
+          activateBookedTrip("Cash");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function openOwnerUpiModal(amount, purpose, type = "recharge", passPlan = null) {
+      try {
+        appState.pendingUpiContext = { amount, purpose, type, passPlan };
+        document.getElementById("upiModalPurpose").textContent = purpose;
+        document.getElementById("upiModalAmount").textContent = `₹${amount}`;
+        document.getElementById("upiConfirmBtnAmt").textContent = amount;
+
+        const upiUrl = `upi://pay?pa=${APP_CONFIG.OWNER_UPI_ID}&pn=${encodeURIComponent(APP_CONFIG.APP_NAME)}&am=${amount}&cu=INR`;
+        const linkEl = document.getElementById("upiDeepLinkBtn");
+        if (linkEl) linkEl.href = upiUrl;
+
+        const qrContainer = document.getElementById("dynamicUpiQrContainer");
+        if (qrContainer) {
+          qrContainer.innerHTML = "";
+          if (typeof QRCode !== "undefined") {
+            new QRCode(qrContainer, {
+              text: upiUrl,
+              width: 148,
+              height: 148,
+              colorDark: "#000000",
+              colorLight: "#FFFFFF"
+            });
+          } else {
+            qrContainer.innerHTML = `<div class="text-[10px] font-extrabold text-[#000000]">UPI QR<br/>${APP_CONFIG.OWNER_UPI_ID}<br/>₹${amount}</div>`;
+          }
+        }
+        openModal("ownerUpiModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function confirmOwnerUpiPayment() {
+      try {
+        const ctx = appState.pendingUpiContext;
+        closeModal("ownerUpiModal");
+
+        if (ctx.type === "ride") {
+          activateBookedTrip("UPI (subhan01@fam)");
+        } else if (ctx.type === "recharge") {
+          appState.partner.commBalance += Number(ctx.amount);
+          syncPartnerUI();
+          saveState();
+          showToast(`₹${ctx.amount} added to Partner Commission Wallet!`);
+        } else if (ctx.type === "pass") {
+          appState.partner.proPass = ctx.passPlan;
+          syncPartnerUI();
+          saveState();
+          showToast("BookMyRide Pro Pass Activated (0% Commission)!");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function activateBookedTrip(payMode) {
+      try {
+        const pin = String(Math.floor(1000 + Math.random() * 9000));
+        const serviceNames = { bike: "Bike Ride", car: "Car / Taxi", rent: "Vehicle Rental", tiffin: `${appState.packageType} Delivery` };
+        appState.activeTrip = {
+          id: "BMR-" + Math.floor(1000 + Math.random() * 9000),
+          service: serviceNames[appState.service] || "Bike Ride",
+          pickup: document.getElementById("pickupInput").value || appState.pickup.name,
+          drop: document.getElementById("dropInput").value || appState.drop.name,
+          km: appState.distanceKm,
+          baseFare: appState.baseFare,
+          discount: appState.discountAmount,
+          finalFare: appState.finalFare,
+          payMode,
+          pin,
+          started: false
+        };
+
+        // Update Commission / Earnings
+        const comm = appState.partner.proPass ? 0 : Math.round(appState.finalFare * 0.10);
+        appState.admin.totalCommission += comm;
+        appState.admin.totalRides += 1;
+        if (payMode.startsWith("UPI")) {
+          appState.partner.earningsBalance += (appState.finalFare - comm);
+        } else {
+          appState.partner.commBalance = Math.max(0, appState.partner.commBalance - comm);
+          if (appState.partner.commBalance < 50 && !appState.partner.proPass) {
+            appState.partner.online = false;
+          }
+        }
+
+        renderActiveTripUI();
+        syncPartnerUI();
+        saveState();
+        showToast(`Booking Confirmed! Share 4-Digit PIN: ${pin}`);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderActiveTripUI() {
+      try {
+        const t = appState.activeTrip;
+        const banner = document.getElementById("activeTripBanner");
+        if (!t || !banner) {
+          if (banner) banner.classList.add("hidden");
+          return;
+        }
+        banner.classList.remove("hidden");
+        document.getElementById("activeTripTitle").textContent = `${t.service} • ${appState.partner.vehicleNo}`;
+        document.getElementById("activeTripDriverMeta").textContent = `Captain ${appState.partner.name} • ★ 4.9`;
+        document.getElementById("activeStartPinDisplay").textContent = t.pin;
+        document.getElementById("activePickupText").textContent = t.pickup;
+        document.getElementById("activeDropText").textContent = t.drop;
+        document.getElementById("activeDistanceFareText").textContent = `${t.km} km • ₹${t.finalFare}`;
+        document.getElementById("activePayModeText").textContent = t.payMode;
+
+        const badge = document.getElementById("activeTripStatusBadge");
+        const quickPinBar = document.getElementById("quickPinVerifyBar");
+        if (t.started) {
+          badge.textContent = "In Transit • Live GPS";
+          badge.className = "inline-block px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] text-[10px] font-extrabold uppercase";
+          if (quickPinBar) quickPinBar.classList.add("hidden");
+        } else {
+          badge.textContent = "Awaiting 4-Digit Start PIN";
+          badge.className = "inline-block px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B] text-[10px] font-extrabold uppercase";
+          if (quickPinBar) quickPinBar.classList.remove("hidden");
+        }
+
+        // Update Partner Dispatch Card
+        document.getElementById("partnerDispatchState").textContent = t.started ? "In Transit" : "Awaiting PIN";
+        document.getElementById("partnerDispatchRoute").textContent = `${t.service}: ${t.pickup} → ${t.drop} (₹${t.finalFare})`;
+
+        // Update SOS WhatsApp Link
+        const sosMsg = `🚨 SOS LIVE RIDE ALERT (BookMyRide)\nDriver: ${appState.partner.name} (${appState.partner.vehicleNo})\nStart PIN: ${t.pin}\nFrom: ${t.pickup}\nTo: ${t.drop}\nGPS: https://www.openstreetmap.org/?mlat=${appState.pickup.lat}&mlon=${appState.pickup.lng}`;
+        const sosLink = document.getElementById("sosWhatsappShareLink");
+        if (sosLink) sosLink.href = `https://wa.me/${APP_CONFIG.WHATSAPP_SUPPORT_NUMBER}?text=${encodeURIComponent(sosMsg)}`;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function verifyStartPinFromInput(inputId) {
+      try {
+        if (!appState.activeTrip) {
+          showToast("No active ride awaiting PIN");
+          return;
+        }
+        const entered = (document.getElementById(inputId)?.value || "").trim();
+        if (entered === appState.activeTrip.pin) {
+          appState.activeTrip.started = true;
+          renderActiveTripUI();
+          saveState();
+          showToast("4-Digit PIN Verified! Trip is now IN TRANSIT.");
+        } else {
+          showToast("Incorrect 4-Digit PIN! Check customer screen.");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function completeActiveTrip() {
+      try {
+        if (!appState.activeTrip) return;
+        openModal("ratingModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function setStarRating(stars) {
+      try {
+        appState.selectedRating = stars;
+        for (let i = 1; i <= 5; i++) {
+          const el = document.getElementById("star-" + i);
+          if (el) el.style.color = i <= stars ? "#F59E0B" : "#D1D5DB";
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function submitTripRating() {
+      try {
+        const t = appState.activeTrip;
+        if (t) {
+          appState.trips.unshift({
+            id: t.id,
+            date: new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+            service: t.service,
+            pickup: t.pickup,
+            drop: t.drop,
+            km: t.km,
+            baseFare: t.baseFare,
+            discount: t.discount,
+            finalFare: t.finalFare,
+            payMode: t.payMode,
+            pin: t.pin,
+            rating: appState.selectedRating
+          });
+          appState.activeTrip = null;
+        }
+        closeModal("ratingModal");
+        renderActiveTripUI();
+        updateTripsBadge();
+        saveState();
+        showToast("Thank you! Trip saved to My Trips & Receipts.");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // In-App Chat Drawer
+    function openChatDrawer() {
+      try {
+        document.getElementById("chatUnreadDot")?.classList.add("hidden");
+        renderChatMessages();
+        openModal("chatDrawerModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderChatMessages() {
+      try {
+        const box = document.getElementById("chatMessagesBox");
+        if (!box) return;
+        box.innerHTML = appState.chatMessages.map((m) => `
+          <div class="flex ${m.sender === "user" ? "justify-end" : "justify-start"}">
+            <div class="max-w-[80%] px-3 py-2 rounded-2xl text-xs font-bold ${m.sender === "user" ? "bg-[#000000] text-[#FFFFFF]" : "bg-[#F3F4F6] text-[#000000]"}">
+              ${m.text}
+            </div>
+          </div>
+        `).join("");
+        box.scrollTop = box.scrollHeight;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function sendChatMessage(text) {
+      try {
+        if (!text) return;
+        appState.chatMessages.push({ sender: "user", text });
+        renderChatMessages();
+        setTimeout(() => {
+          appState.chatMessages.push({ sender: "driver", text: "Roger that! Reaching you shortly on " + appState.partner.vehicleNo + "." });
+          renderChatMessages();
+        }, 650);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function sendCustomChat() {
+      try {
+        const inp = document.getElementById("customChatInput");
+        if (!inp || !inp.value.trim()) return;
+        const msg = inp.value.trim();
+        inp.value = "";
+        sendChatMessage(msg);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Trip History & Digital Invoice Receipt
+    function updateTripsBadge() {
+      try {
+        const badge = document.getElementById("tripsCountBadge");
+        if (badge) badge.textContent = appState.trips.length;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderTripHistory() {
+      try {
+        const list = document.getElementById("tripHistoryList");
+        if (!list) return;
+        list.innerHTML = appState.trips.map((trip, idx) => `
+          <div class="p-3.5 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded-full bg-[#000000] text-[#FFFFFF] text-[10px] font-extrabold">${trip.service}</span>
+              <span class="text-[10px] font-bold text-[#6B7280]">${trip.date}</span>
+            </div>
+            <p class="text-xs font-bold text-[#000000] truncate">● ${trip.pickup}</p>
+            <p class="text-xs font-bold text-[#000000] truncate">■ ${trip.drop}</p>
+            <div class="pt-2 border-t border-[#D1D5DB] flex items-center justify-between">
+              <div>
+                <span class="text-sm font-extrabold text-[#000000]">₹${trip.finalFare}</span>
+                <span class="text-[10px] font-bold text-[#6B7280] ml-1">(${trip.km} km • ★${trip.rating})</span>
+              </div>
+              <button type="button" onclick="openReceiptModal(${idx})" class="px-3 py-1.5 rounded-xl bg-[#FFFFFF] border border-[#000000] text-[11px] font-extrabold text-[#000000]">
+                View Receipt
+              </button>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function openReceiptModal(idx) {
+      try {
+        const t = appState.trips[idx];
+        if (!t) return;
+        document.getElementById("receiptBodyContent").innerHTML = `
+          <div class="flex justify-between font-bold text-[#6B7280]"><span>Invoice ID</span><span class="text-[#000000] font-extrabold">${t.id}</span></div>
+          <div class="flex justify-between font-bold text-[#6B7280]"><span>Date &amp; Time</span><span class="text-[#000000]">${t.date}</span></div>
+          <div class="flex justify-between font-bold text-[#6B7280]"><span>Service</span><span class="text-[#000000]">${t.service}</span></div>
+          <div class="p-2.5 rounded-xl bg-[#F3F4F6] space-y-1 my-2">
+            <p class="font-bold">Pickup: ${t.pickup}</p>
+            <p class="font-bold">Drop: ${t.drop}</p>
+          </div>
+          <div class="flex justify-between font-bold"><span>Distance Fare (${t.km} km)</span><span>₹${t.baseFare}</span></div>
+          <div class="flex justify-between font-bold text-[#059669]"><span>Promo Discount</span><span>-₹${t.discount}</span></div>
+          <div class="flex justify-between text-sm font-extrabold pt-2 border-t border-[#E5E7EB]"><span>Total Paid (${t.payMode})</span><span>₹${t.finalFare}</span></div>
+        `;
+        openModal("receiptModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Outstation Planner
+    function openOutstationModal(city, baseKm) {
+      try {
+        appState.outstation.city = city;
+        appState.outstation.baseKm = baseKm;
+        document.getElementById("outstationModalTitle").textContent = `Outstation Trip to ${city}`;
+        updateOutstationFare();
+        openModal("outstationModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function setOutstationType(type) {
+      try {
+        appState.outstation.tripType = type;
+        document.getElementById("outOneWayBtn").className = type === "oneway" ? "py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold" : "py-2 rounded-xl bg-[#F3F4F6] text-[#000000] text-xs font-extrabold";
+        document.getElementById("outRoundBtn").className = type === "round" ? "py-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-xs font-extrabold" : "py-2 rounded-xl bg-[#F3F4F6] text-[#000000] text-xs font-extrabold";
+        updateOutstationFare();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function setOutstationCab(rate, name) {
+      try {
+        appState.outstation.ratePerKm = rate;
+        appState.outstation.cabName = name;
+        const map = { Sedan: "outCabSedan", SUV: "outCabSuv", Traveller: "outCabTrav" };
+        Object.keys(map).forEach((k) => {
+          document.getElementById(map[k]).className = k === name ? "p-2 rounded-xl bg-[#000000] text-[#FFFFFF] text-center text-[11px] font-extrabold" : "p-2 rounded-xl bg-[#F3F4F6] text-[#000000] text-center text-[11px] font-extrabold";
+        });
+        updateOutstationFare();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function updateOutstationFare() {
+      try {
+        const mult = appState.outstation.tripType === "round" ? 2 : 1;
+        const totalKm = appState.outstation.baseKm * mult;
+        const total = totalKm * appState.outstation.ratePerKm;
+        document.getElementById("outstationCalcMeta").textContent = `${totalKm} km × ₹${appState.outstation.ratePerKm}/km • ${appState.outstation.cabName}`;
+        document.getElementById("outstationTotalPrice").textContent = `₹${total.toLocaleString("en-IN")}`;
+        appState.outstation.computedTotal = total;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function confirmOutstationBooking() {
+      try {
+        closeModal("outstationModal");
+        openOwnerUpiModal(appState.outstation.computedTotal, `Outstation Cab to ${appState.outstation.city} (${appState.outstation.cabName})`, "recharge");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Partner Mode Controls
+    function syncPartnerUI() {
+      try {
+        document.getElementById("partnerCommBalance").textContent = `₹${appState.partner.commBalance}`;
+        document.getElementById("partnerEarningsBalance").textContent = `₹${appState.partner.earningsBalance}`;
+        document.getElementById("partnerBikeRateInput").value = appState.partner.bikeRate;
+        document.getElementById("partnerCarRateInput").value = appState.partner.carRate;
+
+        const dot = document.getElementById("partnerDutyDot");
+        const status = document.getElementById("partnerDutyStatus");
+        const btn = document.getElementById("togglePartnerOnlineBtn");
+        const passBadge = document.getElementById("proPassActiveBadge");
+
+        if (appState.partner.proPass) passBadge.classList.remove("hidden");
+        else passBadge.classList.add("hidden");
+
+        if (appState.partner.online) {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-[#10B981]";
+          status.textContent = "ONLINE • RECEIVING RIDES";
+          btn.textContent = "Go Offline";
+        } else {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-[#6B7280]";
+          status.textContent = "OFFLINE";
+          btn.textContent = "Go Online";
+        }
+        updatePartnerRates();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function togglePartnerOnline() {
+      try {
+        if (!appState.partner.online && appState.partner.commBalance < 50 && !appState.partner.proPass) {
+          showToast("Wallet Lock: Minimum ₹50 Commission Wallet or Pro Pass required!");
+          return;
+        }
+        appState.partner.online = !appState.partner.online;
+        syncPartnerUI();
+        saveState();
+        showToast(appState.partner.online ? "You are now ONLINE!" : "You are now OFFLINE");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function updatePartnerRates() {
+      try {
+        const bRate = Math.max(1, Number(document.getElementById("partnerBikeRateInput").value) || 6);
+        const cRate = Math.max(1, Number(document.getElementById("partnerCarRateInput").value) || 15);
+        const testKm = Math.max(1, Number(document.getElementById("calcTestKmInput").value) || 12);
+        appState.partner.bikeRate = bRate;
+        appState.partner.carRate = cRate;
+
+        const bikeTotal = testKm * bRate;
+        const carTotal = testKm * cRate;
+        const comm = appState.partner.proPass ? 0 : Math.round(bikeTotal * 0.10);
+        document.getElementById("partnerLiveCalcOutput").textContent =
+          `Bike: ${testKm} km × ₹${bRate}/km = ₹${bikeTotal} (10% Comm: ₹${comm}) • Car: ₹${carTotal}`;
+
+        recalculateFare();
+        saveState();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function savePartnerKyc() {
+      try {
+        appState.partner.name = document.getElementById("kycNameInput").value || "Aarav Sharma";
+        appState.partner.vehicleNo = document.getElementById("kycVehicleNoInput").value || "UP16 DB 4821";
+        appState.partner.dlNo = document.getElementById("kycDlInput").value || "DL-142022009182";
+        saveState();
+        showToast("Partner KYC & Vehicle Details Saved!");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Partner Withdrawal (Strict ₹100 to ₹10,000 Validation)
+    function openWithdrawModal() {
+      try {
+        document.getElementById("withdrawErrorText").classList.add("hidden");
+        openModal("withdrawModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function submitPartnerWithdrawal() {
+      try {
+        const amt = Number(document.getElementById("withdrawAmountInput").value);
+        const upi = (document.getElementById("withdrawUpiInput").value || "").trim();
+        const errEl = document.getElementById("withdrawErrorText");
+
+        if (!amt || amt < APP_CONFIG.MIN_WITHDRAWAL_AMOUNT || amt > APP_CONFIG.MAX_WITHDRAWAL_AMOUNT) {
+          errEl.textContent = "Error: Withdrawal amount must be strictly between ₹100 and ₹10,000.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        if (amt > appState.partner.earningsBalance) {
+          errEl.textContent = `Error: Insufficient earnings balance (Available: ₹${appState.partner.earningsBalance}).`;
+          errEl.classList.remove("hidden");
+          return;
+        }
+        if (!upi || !upi.includes("@")) {
+          errEl.textContent = "Error: Please enter a valid Partner UPI ID (e.g. name@upi).";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        appState.partner.earningsBalance -= amt;
+        appState.admin.withdrawals.unshift({
+          id: "WD-" + Math.floor(100 + Math.random() * 900),
+          partner: appState.partner.name,
+          amount: amt,
+          upi,
+          status: "Pending"
+        });
+        closeModal("withdrawModal");
+        syncPartnerUI();
+        saveState();
+        showToast(`Withdrawal request for ₹${amt} submitted to Owner!`);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Stealth 5-Tap Logo Trigger & 3-Layer Owner Admin Lock
+    function handleLogoTap() {
+      try {
+        logoTapCount += 1;
+        clearTimeout(logoTapTimer);
+        logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 2200);
+
+        if (logoTapCount >= 5) {
+          logoTapCount = 0;
+          if (appState.admin.unlocked) {
+            switchRole("admin");
+          } else {
+            document.getElementById("adminLayer1").classList.remove("hidden");
+            document.getElementById("adminLayer2").classList.add("hidden");
+            document.getElementById("adminLayer3").classList.add("hidden");
+            document.getElementById("adminLayer1Err").classList.add("hidden");
+            openModal("adminLockModal");
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function sendAdminOtp() {
+      try {
+        const phone = (document.getElementById("adminPhoneInput").value || "").trim();
+        const err = document.getElementById("adminLayer1Err");
+        if (phone !== APP_CONFIG.OWNER_PHONE) {
+          err.textContent = "Unauthorized Number — Only verified Owner phone allowed.";
+          err.classList.remove("hidden");
+          return;
+        }
+        err.classList.add("hidden");
+        generatedAdminOtp = String(Math.floor(100000 + Math.random() * 900000));
+        document.getElementById("adminOtpHint").textContent = `Simulated SMS OTP Sent to ${phone}: ${generatedAdminOtp}`;
+        document.getElementById("adminOtpBox").classList.remove("hidden");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function verifyAdminLayer1() {
+      try {
+        const otp = (document.getElementById("adminOtpInput").value || "").trim();
+        const err = document.getElementById("adminLayer1Err");
+        if (otp !== generatedAdminOtp) {
+          err.textContent = "Invalid 6-Digit OTP.";
+          err.classList.remove("hidden");
+          return;
+        }
+        document.getElementById("adminLayer1").classList.add("hidden");
+        document.getElementById("adminLayer2").classList.remove("hidden");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function verifyAdminLayer2() {
+      try {
+        const pin = (document.getElementById("adminPinSecretInput").value || "").trim();
+        const err = document.getElementById("adminLayer2Err");
+        if (pin !== APP_CONFIG.OWNER_SECRET_PASSWORD) {
+          err.textContent = "Incorrect 6-Digit Owner Secret Password.";
+          err.classList.remove("hidden");
+          return;
+        }
+        document.getElementById("adminLayer2").classList.add("hidden");
+        document.getElementById("adminLayer3").classList.remove("hidden");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function completeAdminBiometric() {
+      try {
+        appState.admin.unlocked = true;
+        document.getElementById("tabAdmin").classList.remove("hidden");
+        document.getElementById("adminUnlockedBadge").classList.remove("hidden");
+        closeModal("adminLockModal");
+        switchRole("admin");
+        showToast("Owner Admin Vault Unlocked!");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function lockAdminPanel() {
+      try {
+        appState.admin.unlocked = false;
+        document.getElementById("tabAdmin").classList.add("hidden");
+        document.getElementById("adminUnlockedBadge").classList.add("hidden");
+        switchRole("customer");
+        showToast("Owner Admin Vault Locked");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderAdminPanel() {
+      try {
+        document.getElementById("adminTotalCommission").textContent = `₹${appState.admin.totalCommission.toLocaleString("en-IN")}`;
+        document.getElementById("adminTotalRides").textContent = appState.admin.totalRides;
+        const list = document.getElementById("adminWithdrawalsList");
+        if (!list) return;
+        list.innerHTML = appState.admin.withdrawals.map((w, idx) => `
+          <div class="p-3 rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-extrabold text-[#000000]">${w.partner} • ₹${w.amount}</p>
+              <p class="text-[10px] font-bold text-[#276EF1]">UPI: ${w.upi}</p>
+            </div>
+            ${w.status === "Pending"
+              ? `<button type="button" onclick="markWithdrawalPaid(${idx})" class="px-3 py-1.5 rounded-xl bg-[#000000] text-[#FFFFFF] text-[10px] font-extrabold">Mark as Paid ✅</button>`
+              : `<span class="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-extrabold">Paid ✅</span>`
+            }
+          </div>
+        `).join("");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function markWithdrawalPaid(idx) {
+      try {
+        if (appState.admin.withdrawals[idx]) {
+          appState.admin.withdrawals[idx].status = "Paid";
+          renderAdminPanel();
+          saveState();
+          showToast("Withdrawal marked as Paid!");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Settings & Profile Controls
+    function openSettingsModal() {
+      try {
+        document.getElementById("setProfileName").value = appState.user.name || "";
+        document.getElementById("setProfilePhone").value = appState.user.phone || "";
+        document.getElementById("setProfileEmail").value = appState.user.email || "";
+        document.getElementById("setHomeAddress").value = appState.user.homePlace || "";
+        document.getElementById("setWorkAddress").value = appState.user.workPlace || "";
+        openModal("settingsModal");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function saveSettingsProfile() {
+      try {
+        appState.user.name = document.getElementById("setProfileName").value.trim() || "Guest User";
+        appState.user.phone = document.getElementById("setProfilePhone").value.trim() || "9876543210";
+        appState.user.email = document.getElementById("setProfileEmail").value.trim() || "guest@bookmyride.in";
+        syncUserHeader();
+        saveState();
+        showToast("Profile settings saved!");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function saveFavoritePlaces() {
+      try {
+        appState.user.homePlace = document.getElementById("setHomeAddress").value.trim();
+        appState.user.workPlace = document.getElementById("setWorkAddress").value.trim();
+        saveState();
+        showToast("Saved Home & Work addresses!");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function saveNotificationPrefs() {
+      try {
+        showToast("Notification & sound preferences updated");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function requestSinglePermission(type) {
+      try {
+        if (type === "gps") {
+          locateUserGps(true);
+        } else if (type === "notif" && "Notification" in window) {
+          Notification.requestPermission().then((res) => showToast("Notifications: " + res));
+        } else if (type === "camera" && navigator.mediaDevices) {
+          navigator.mediaDevices.getUserMedia({ video: true })
+            .then((stream) => {
+              stream.getTracks().forEach((t) => t.stop());
+              showToast("Camera Permission Allowed ✅");
+            })
+            .catch(() => showToast("Camera check completed"));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function resetDemoCache() {
+      try {
+        localStorage.removeItem("bmr_pro_state_v1");
+        location.reload();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function openProfileModal() {
+      openModal("profileModal");
+    }
+
+    function syncUserHeader() {
+      try {
+        const first = (appState.user.name || "Guest").split(" ")[0];
+        document.getElementById("headerUserName").textContent = first;
+        document.getElementById("headerUserAvatar").textContent = first.charAt(0).toUpperCase();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function signInWithGoogle() {
+      try {
+        if (window.firebase && APP_CONFIG.FIREBASE_CONFIG.apiKey) {
+          if (!firebase.apps.length) firebase.initializeApp(APP_CONFIG.FIREBASE_CONFIG);
+          const provider = new firebase.auth.GoogleAuthProvider();
+          firebase.auth().signInWithPopup(provider).then((res) => {
+            if (res.user) {
+              applyGmailAccount(res.user.displayName || "Google User", res.user.email || "user@gmail.com");
+            }
+          });
+        } else {
+          applyGmailAccount("Subhan Khan", "subhankhan.dev@gmail.com");
+        }
+      } catch (err) {
+        applyGmailAccount("Subhan Khan", "subhankhan.dev@gmail.com");
+      }
+    }
+
+    function applyGmailAccount(name, email) {
+      try {
+        appState.user.name = name;
+        appState.user.email = email;
+        syncUserHeader();
+        saveState();
+        closeModal("profileModal");
+        showToast(`Signed in as ${email}`);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function loginCustomGmail() {
+      try {
+        const email = (document.getElementById("customGmailInput").value || "").trim();
+        if (!email.includes("@")) {
+          showToast("Please enter a valid @gmail.com address");
+          return;
+        }
+        const name = email.split("@")[0].replace(/[._]/g, " ");
+        applyGmailAccount(name.charAt(0).toUpperCase() + name.slice(1), email);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function continueAsGuest() {
+      applyGmailAccount("Guest User", "guest@bookmyride.in");
+    }
+
+    function logoutUser() {
+      continueAsGuest();
+      closeModal("settingsModal");
+    }
+
+    // BookMyRide AI Copilot
+    function openAiModal() {
+      openModal("aiModal");
+    }
+
+    function askAiQuick(q) {
+      document.getElementById("aiUserInput").value = q;
+      sendAiPrompt();
+    }
+
+    function sendAiPrompt() {
+      try {
+        const inp = document.getElementById("aiUserInput");
+        const box = document.getElementById("aiChatHistory");
+        if (!inp || !box || !inp.value.trim()) return;
+        const q = inp.value.trim();
+        inp.value = "";
+
+        box.innerHTML += `<div class="p-2.5 rounded-2xl bg-[#000000] text-[#FFFFFF] text-xs font-bold ml-8">${q}</div>`;
+
+        const lower = q.toLowerCase();
+        let reply = "You can book Bike, Car/Taxi, Hourly Vehicle Rentals, or Home Tiffin/Parcel delivery with live OSRM road routing and direct UPI payments to subhan01@fam.";
+        if (lower.includes("promo") || lower.includes("coupon") || lower.includes("discount")) {
+          reply = "Use FIRST50 for 50% off up to ₹30, or BOOK20 for a flat ₹20 discount right on the fare summary card!";
+        } else if (lower.includes("tiffin") || lower.includes("parcel")) {
+          reply = "Select 'Tiffin / Parcel', choose Tiffin Box/Documents/Parcel, enter Sender & Receiver details, and share the 4-digit Start PIN for spill-safe express delivery.";
+        } else if (lower.includes("partner") || lower.includes("pass") || lower.includes("withdraw")) {
+          reply = "Partners need ₹50 min Commission Wallet or a 0% Commission Pro Pass (₹25/day, ₹149/week, ₹499/month) to go Online. Earnings withdrawals are supported from ₹100 to ₹10,000.";
+        }
+
+        setTimeout(() => {
+          box.innerHTML += `<div class="p-2.5 rounded-2xl bg-[#F3F4F6] text-[#000000] text-xs font-semibold mr-8">${reply}</div>`;
+          box.scrollTop = box.scrollHeight;
+        }, 350);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Immediate Non-Blocking Bootstrap
+    document.addEventListener("DOMContentLoaded", () => {
+      try {
+        loadSavedState();
+        syncUserHeader();
+        syncPartnerUI();
+        updateTripsBadge();
+        renderActiveTripUI();
+        recalculateFare();
+        changeLanguage(appState.lang || "en");
+        safeCreateIcons();
+
+        requestAnimationFrame(() => {
+          initStreetMap();
+          locateUserGps(false);
+        });
+      } catch (err) {
+        console.error("Bootstrap error:", err);
+      }
+    });
+  </script>
+</body>
+</html>
